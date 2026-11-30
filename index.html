@@ -1,0 +1,1486 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>背词软件 APK版</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #101812;
+        --surface: #1d2a21;
+        --panel: #243529;
+        --card-face: #f6f1e5;
+        --card-ink: #17150f;
+        --text: #f2efe6;
+        --dim: #9db3a4;
+        --border: rgba(246, 241, 229, 0.14);
+        --accent: #ef3e4a;
+        --chips: #35a7e8;
+        --mult: #ff5147;
+        --gold: #ffb01e;
+        --green: #7bc47f;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        cursor: pointer;
+        min-height: 2.25rem;
+      }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .tabnum { font-variant-numeric: tabular-nums; }
+
+      /* ---- Balatro swirl backdrop ---- */
+      .swirl { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+      .swirl::before, .swirl::after { content: ""; position: absolute; inset: -60%; }
+      .swirl::before {
+        background: repeating-conic-gradient(
+          from 0deg at 50% 50%,
+          rgba(46, 94, 64, 0.5) 0deg 14deg,
+          rgba(16, 24, 18, 0) 14deg 30deg,
+          rgba(24, 58, 74, 0.42) 30deg 44deg,
+          rgba(16, 24, 18, 0) 44deg 60deg
+        );
+        animation: swirl-spin 140s linear infinite;
+      }
+      .swirl::after {
+        background:
+          radial-gradient(ellipse 70% 55% at 30% 20%, rgba(88, 44, 54, 0.35), transparent 65%),
+          radial-gradient(ellipse 60% 50% at 75% 80%, rgba(30, 70, 90, 0.35), transparent 65%),
+          radial-gradient(ellipse 90% 70% at 50% 50%, transparent 40%, rgba(6, 10, 7, 0.75) 100%);
+      }
+      @keyframes swirl-spin { to { transform: rotate(360deg); } }
+
+      .wrap { position: relative; z-index: 1; }
+      .col { max-width: 36rem; margin: 0 auto; padding-left: 1.25rem; padding-right: 1.25rem; }
+
+      header.topbar {
+        display: flex; align-items: center; justify-content: space-between;
+        padding-top: 1rem; padding-bottom: 0.25rem;
+      }
+      .topbar .meta { font-size: 0.875rem; color: var(--dim); }
+      .topbar .tools { display: flex; align-items: center; gap: 0.25rem; }
+      .coins {
+        margin-right: 0.25rem; font-size: 1rem; font-weight: 700; color: var(--gold);
+        display: inline-block;
+      }
+      .icon-btn { border-radius: 9999px; padding: 0.5rem; line-height: 0; }
+
+      main { padding-bottom: 6rem; }
+
+      nav.bottom {
+        position: fixed; inset-inline: 0; bottom: 0; z-index: 20;
+        border-top: 1px solid var(--border);
+        background: rgba(16, 24, 18, 0.88);
+        backdrop-filter: blur(8px);
+        padding-bottom: env(safe-area-inset-bottom);
+      }
+      nav.bottom .row { display: flex; align-items: baseline; justify-content: space-between; }
+      nav.bottom button { padding: 0.75rem 0.25rem; color: var(--dim); font-size: 0.875rem; }
+      nav.bottom button.main-tab { font-size: 1rem; }
+      nav.bottom button[aria-current="page"] { color: var(--text); font-weight: 700; }
+      nav.bottom .sub { display: flex; gap: 1rem; }
+
+      /* ---- Buttons ---- */
+      .btn-accent {
+        background: var(--accent); color: #fff; font-weight: 700;
+        border-radius: 9999px; padding: 1rem 2.5rem; font-size: 1.125rem;
+        box-shadow: 0 14px 34px rgba(239, 62, 74, 0.35);
+      }
+      .btn-accent-sm { padding: 0.75rem 2rem; font-size: 1rem; }
+      .btn-gold-outline {
+        border: 1px solid var(--gold); color: var(--gold); font-weight: 700;
+        border-radius: 9999px; padding: 0.75rem 1.75rem;
+      }
+      .btn-surface {
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: 9999px; padding: 0.75rem 1.75rem; font-weight: 600;
+      }
+      .btn-block { width: 100%; }
+
+      /* ---- Word card ---- */
+      .card-scene { perspective: 1200px; position: relative; margin-top: 1.25rem; }
+      .card-flip {
+        transform-style: preserve-3d; position: relative; height: 320px;
+        transition: transform 0.55s cubic-bezier(0.3, 1.35, 0.44, 1);
+      }
+      .card-flip.is-flipped { transform: rotateY(180deg); }
+      .card-face {
+        backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        border-radius: 22px; background: var(--card-face); color: var(--card-ink);
+        padding: 1.5rem; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.5);
+        width: 100%; text-align: left; cursor: pointer;
+      }
+      .card-back { transform: rotateY(180deg); }
+      .card-shadow-anim {
+        position: absolute; left: 1.5rem; right: 1.5rem; bottom: -0.9rem; height: 2rem;
+        border-radius: 9999px; background: rgba(0, 0, 0, 0.55); filter: blur(18px);
+        animation: shadow-sway 7s ease-in-out infinite;
+      }
+      @keyframes shadow-sway {
+        0%, 100% { transform: scaleX(1); opacity: 0.85; }
+        50% { transform: scaleX(0.93); opacity: 0.6; }
+      }
+      .card-enter { animation: card-enter 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+      @keyframes card-enter {
+        from { transform: translateY(26px) scale(0.94); opacity: 0; }
+        to { transform: translateY(0) scale(1); opacity: 1; }
+      }
+      .card-top {
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 0.75rem; font-weight: 600; letter-spacing: 0.18em; color: rgba(0,0,0,0.45);
+      }
+      .card-word {
+        flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 0.5rem;
+        text-align: center; font-size: 54px; font-weight: 700; line-height: 1.05;
+        letter-spacing: -0.02em; overflow-wrap: break-word; width: 100%;
+      }
+      .card-gloss {
+        flex: 1; display: flex; align-items: center; justify-content: center; padding: 0 0.5rem;
+        text-align: center; font-size: 2.25rem; font-weight: 600; line-height: 1.4;
+        overflow-wrap: break-word; width: 100%;
+      }
+      .card-hint { text-align: center; font-size: 0.875rem; color: rgba(0,0,0,0.45); }
+      .card-back-word { text-align: center; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.14em; color: rgba(0,0,0,0.45); }
+
+      /* ---- Score pop ---- */
+      .score-pop { animation: score-pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); display: inline-block; }
+      @keyframes score-pop { 0% { transform: scale(1.28); } 100% { transform: scale(1); } }
+
+      /* ---- Grade buttons ---- */
+      .grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-top: 1.25rem; }
+      .grade-btn {
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: 1rem; padding: 0.75rem 0.25rem; text-align: center;
+      }
+      .grade-btn .g-label { display: block; font-size: 1rem; font-weight: 700; }
+      .grade-btn .g-chips { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--chips); }
+      .grade-btn .g-int { display: block; margin-top: 0.125rem; font-size: 0.75rem; color: var(--dim); }
+
+      /* ---- Chips / pills ---- */
+      .pill {
+        border: 1px solid var(--border); background: var(--surface);
+        border-radius: 9999px; padding: 0.25rem 0.75rem; font-size: 0.75rem;
+        display: inline-block;
+      }
+      .pill-panel { background: var(--panel); }
+
+      /* ---- Sheets ---- */
+      .sheet-root { position: fixed; inset: 0; z-index: 50; }
+      .sheet-bg { position: absolute; inset: 0; background: rgba(0,0,0,0.65); }
+      .sheet {
+        position: absolute; inset-inline: 0; bottom: 0; max-height: 86vh; overflow-y: auto;
+        border-top: 1px solid var(--border); border-radius: 1.5rem 1.5rem 0 0;
+        background: var(--surface); padding: 1.25rem 1.25rem env(safe-area-inset-bottom);
+      }
+      .sheet-in { animation: sheet-in 0.38s cubic-bezier(0.3, 1.25, 0.45, 1) both; }
+      @keyframes sheet-in { from { transform: translateY(48px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .shop-item {
+        display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+        border: 1px solid var(--border); background: var(--panel);
+        border-radius: 1rem; padding: 0.75rem 1rem; margin-top: 0.5rem;
+      }
+      .buy-btn {
+        flex-shrink: 0; border: 1px solid var(--gold); color: var(--gold); font-weight: 700;
+        border-radius: 9999px; padding: 0.5rem 1rem;
+      }
+      .draw-item {
+        display: flex; width: 100%; align-items: center; justify-content: space-between;
+        border: 1px solid var(--border); background: var(--panel);
+        border-radius: 1rem; padding: 1rem; text-align: left; margin-top: 0.5rem;
+      }
+
+      /* ---- Toast ---- */
+      .toast-wrap {
+        position: fixed; inset-inline: 0; top: 4rem; z-index: 30;
+        display: flex; justify-content: center; padding: 0 1.25rem; pointer-events: none;
+      }
+      .toast {
+        border: 1px solid var(--border); background: var(--panel); border-radius: 9999px;
+        padding: 0.5rem 1rem; font-size: 0.875rem; box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      }
+      .toast-in { animation: toast-in 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+      @keyframes toast-in { from { transform: translateY(-10px) scale(0.96); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+
+      .fade-in { animation: fade-in 0.25s ease both; }
+      @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+      .shake { animation: shake 0.4s ease; }
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-5px); } 40% { transform: translateX(5px); }
+        60% { transform: translateX(-3px); } 80% { transform: translateX(3px); }
+      }
+
+      /* ---- Progress view ---- */
+      .bar { height: 0.5rem; overflow: hidden; border-radius: 9999px; background: rgba(255,255,255,0.1); }
+      .bar.thin { height: 0.375rem; }
+      .bar > div { height: 100%; border-radius: 9999px; }
+      .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; }
+      .stat-cell { border: 1px solid var(--border); background: var(--surface); border-radius: 1rem; padding: 1rem 0.25rem; }
+      .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; }
+      .cal-cell {
+        aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+        border-radius: 0.375rem; font-size: 10px;
+      }
+      section.blk { margin-top: 2rem; }
+      section.blk:first-child { margin-top: 0.75rem; }
+      .sec-head { display: flex; align-items: baseline; justify-content: space-between; }
+      h2.sec-title { font-size: 1.125rem; font-weight: 700; margin: 0; }
+      .dim { color: var(--dim); }
+      .small { font-size: 0.875rem; }
+      .xs { font-size: 0.75rem; }
+      .gold { color: var(--gold); }
+      .mult-c { color: var(--mult); }
+      .chips-c { color: var(--chips); }
+      .green-c { color: var(--green); }
+
+      /* ---- Quiz ---- */
+      .quiz-card {
+        margin-top: 0.5rem; border-radius: 22px; background: var(--card-face); color: var(--card-ink);
+        padding: 2.25rem 1.5rem; text-align: center; box-shadow: 0 24px 50px rgba(0,0,0,0.5);
+      }
+      .quiz-opt {
+        display: block; width: 100%; border: 1px solid var(--border); background: var(--surface);
+        border-radius: 1rem; padding: 1rem; text-align: left; font-size: 1.125rem; margin-top: 0.5rem;
+      }
+      .quiz-opt.right { border-color: var(--green); background: rgba(123,196,127,0.14); opacity: 1; }
+      .quiz-opt.wrong { border-color: var(--mult); background: rgba(255,81,71,0.12); opacity: 1; }
+      .quiz-opt.faded { opacity: 0.6; }
+      .mode-btn {
+        border-radius: 9999px; padding: 0.5rem 1rem; font-size: 0.875rem;
+        border: 1px solid var(--border); color: var(--dim);
+      }
+      .mode-btn.on { background: var(--text); color: var(--bg); font-weight: 700; border-color: var(--text); }
+
+      .kicker { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.2em; color: var(--dim); }
+      .big-target { font-size: 3rem; font-weight: 700; line-height: 1.1; color: var(--gold); }
+
+      @media (prefers-reduced-motion: reduce) {
+        .swirl::before, .card-shadow-anim, .card-enter, .score-pop, .sheet-in, .toast-in, .shake { animation: none; }
+        .card-flip { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="swirl" aria-hidden="true"></div>
+    <div class="wrap" id="app"></div>
+    <script>
+      "use strict";
+      // ===== 背词 · 小丑牌版（离线单页，进度存本机 localStorage）=====
+const WORDS = [{"word": "analysis", "gloss": "分析", "sublist": 1}, {"word": "approach", "gloss": "方法", "sublist": 1}, {"word": "area", "gloss": "地区领域", "sublist": 1}, {"word": "assessment", "gloss": "评价", "sublist": 1}, {"word": "assume", "gloss": "假设", "sublist": 1}, {"word": "authority", "gloss": "权威", "sublist": 1}, {"word": "available", "gloss": "可提供的", "sublist": 1}, {"word": "benefit", "gloss": "好处，受益", "sublist": 1}, {"word": "concept", "gloss": "概念", "sublist": 1}, {"word": "consistent", "gloss": "一致的", "sublist": 1}, {"word": "constitutional", "gloss": "宪法的", "sublist": 1}, {"word": "context", "gloss": "环境", "sublist": 1}, {"word": "contract", "gloss": "收缩合同", "sublist": 1}, {"word": "create", "gloss": "创造", "sublist": 1}, {"word": "data", "gloss": "数据", "sublist": 1}, {"word": "definition", "gloss": "定义", "sublist": 1}, {"word": "derived", "gloss": "由来，派生", "sublist": 1}, {"word": "distribution", "gloss": "分布", "sublist": 1}, {"word": "economic", "gloss": "经济的", "sublist": 1}, {"word": "environment", "gloss": "环境", "sublist": 1}, {"word": "establish", "gloss": "建立", "sublist": 1}, {"word": "estimate", "gloss": "估计", "sublist": 1}, {"word": "evidence", "gloss": "证据", "sublist": 1}, {"word": "export", "gloss": "出口", "sublist": 1}, {"word": "factors", "gloss": "因素", "sublist": 1}, {"word": "financial", "gloss": "金融的", "sublist": 1}, {"word": "formula", "gloss": "公式", "sublist": 1}, {"word": "function", "gloss": "功能", "sublist": 1}, {"word": "identified", "gloss": "确认的", "sublist": 1}, {"word": "income", "gloss": "收入", "sublist": 1}, {"word": "indicate", "gloss": "指出", "sublist": 1}, {"word": "individual", "gloss": "个人的", "sublist": 1}, {"word": "interpretation", "gloss": "理解", "sublist": 1}, {"word": "involved", "gloss": "涉及到", "sublist": 1}, {"word": "issues", "gloss": "问题", "sublist": 1}, {"word": "labour", "gloss": "劳动力", "sublist": 1}, {"word": "legal", "gloss": "合法的", "sublist": 1}, {"word": "legislation", "gloss": "立法", "sublist": 1}, {"word": "major", "gloss": "主要的专业", "sublist": 1}, {"word": "method", "gloss": "方法", "sublist": 1}, {"word": "occur", "gloss": "出现", "sublist": 1}, {"word": "percent", "gloss": "百分之", "sublist": 1}, {"word": "period", "gloss": "时期", "sublist": 1}, {"word": "policy", "gloss": "政策", "sublist": 1}, {"word": "principle", "gloss": "原则", "sublist": 1}, {"word": "procedure", "gloss": "步骤", "sublist": 1}, {"word": "process", "gloss": "过程，处理", "sublist": 1}, {"word": "required", "gloss": "必须的", "sublist": 1}, {"word": "research", "gloss": "研究", "sublist": 1}, {"word": "response", "gloss": "回应", "sublist": 1}, {"word": "role", "gloss": "角色，作用", "sublist": 1}, {"word": "section", "gloss": "部分", "sublist": 1}, {"word": "sector", "gloss": "行业区域", "sublist": 1}, {"word": "significant", "gloss": "重要的", "sublist": 1}, {"word": "similar", "gloss": "相似的", "sublist": 1}, {"word": "source", "gloss": "源头", "sublist": 1}, {"word": "specific", "gloss": "具体的", "sublist": 1}, {"word": "structure", "gloss": "结构", "sublist": 1}, {"word": "theory", "gloss": "理论", "sublist": 1}, {"word": "variables", "gloss": "变量", "sublist": 1}, {"word": "achieve", "gloss": "获得", "sublist": 2}, {"word": "acquisition", "gloss": "收购获得", "sublist": 2}, {"word": "administration", "gloss": "管理", "sublist": 2}, {"word": "affect", "gloss": "影响", "sublist": 2}, {"word": "appropriate", "gloss": "合适的", "sublist": 2}, {"word": "aspects", "gloss": "方面", "sublist": 2}, {"word": "assistance", "gloss": "协助", "sublist": 2}, {"word": "categories", "gloss": "种类", "sublist": 2}, {"word": "chapter", "gloss": "章节", "sublist": 2}, {"word": "commission", "gloss": "委托", "sublist": 2}, {"word": "community", "gloss": "社区", "sublist": 2}, {"word": "complex", "gloss": "组成的,合成的", "sublist": 2}, {"word": "computer", "gloss": "电脑", "sublist": 2}, {"word": "conclusion", "gloss": "结论", "sublist": 2}, {"word": "conduct", "gloss": "做", "sublist": 2}, {"word": "consequences", "gloss": "后果", "sublist": 2}, {"word": "construction", "gloss": "建设", "sublist": 2}, {"word": "consumer", "gloss": "顾客", "sublist": 2}, {"word": "credit", "gloss": "信用", "sublist": 2}, {"word": "cultural", "gloss": "文化的", "sublist": 2}, {"word": "design", "gloss": "设计", "sublist": 2}, {"word": "distinction", "gloss": "区别", "sublist": 2}, {"word": "elements", "gloss": "元素", "sublist": 2}, {"word": "equation", "gloss": "等式", "sublist": 2}, {"word": "evaluation", "gloss": "评价", "sublist": 2}, {"word": "features", "gloss": "特点", "sublist": 2}, {"word": "final", "gloss": "最后的", "sublist": 2}, {"word": "focus", "gloss": "关注", "sublist": 2}, {"word": "impact", "gloss": "影响", "sublist": 2}, {"word": "injury", "gloss": "受伤", "sublist": 2}, {"word": "institute", "gloss": "协会", "sublist": 2}, {"word": "investment", "gloss": "投资", "sublist": 2}, {"word": "items", "gloss": "项目条款", "sublist": 2}, {"word": "journal", "gloss": "期刊", "sublist": 2}, {"word": "maintenance", "gloss": "维修", "sublist": 2}, {"word": "normal", "gloss": "正常的", "sublist": 2}, {"word": "obtained", "gloss": "获得", "sublist": 2}, {"word": "participation", "gloss": "参与", "sublist": 2}, {"word": "perceive", "gloss": "认识到", "sublist": 2}, {"word": "positive", "gloss": "积极的", "sublist": 2}, {"word": "potential", "gloss": "潜在的", "sublist": 2}, {"word": "previous", "gloss": "之前的", "sublist": 2}, {"word": "primary", "gloss": "主要的", "sublist": 2}, {"word": "purchase", "gloss": "购买", "sublist": 2}, {"word": "range", "gloss": "范围", "sublist": 2}, {"word": "region", "gloss": "地区", "sublist": 2}, {"word": "regulations", "gloss": "规则", "sublist": 2}, {"word": "relevant", "gloss": "相关的", "sublist": 2}, {"word": "resident", "gloss": "定居者", "sublist": 2}, {"word": "resources", "gloss": "资源", "sublist": 2}, {"word": "restricted", "gloss": "受限", "sublist": 2}, {"word": "security", "gloss": "安全", "sublist": 2}, {"word": "select", "gloss": "挑选", "sublist": 2}, {"word": "site", "gloss": "选址", "sublist": 2}, {"word": "sought", "gloss": "寻找（过去式）", "sublist": 2}, {"word": "strategies", "gloss": "策略", "sublist": 2}, {"word": "survey", "gloss": "调查", "sublist": 2}, {"word": "text", "gloss": "文本", "sublist": 2}, {"word": "traditional", "gloss": "传统的", "sublist": 2}, {"word": "transfer", "gloss": "转移", "sublist": 2}, {"word": "alternative", "gloss": "可供选择的", "sublist": 3}, {"word": "circumstance", "gloss": "环境", "sublist": 3}, {"word": "comments", "gloss": "评论", "sublist": 3}, {"word": "compensation", "gloss": "补偿", "sublist": 3}, {"word": "components", "gloss": "组成部分", "sublist": 3}, {"word": "consent", "gloss": "同意", "sublist": 3}, {"word": "considerable", "gloss": "大量的", "sublist": 3}, {"word": "constant", "gloss": "连续的", "sublist": 3}, {"word": "constraints", "gloss": "限制", "sublist": 3}, {"word": "contribution", "gloss": "贡献", "sublist": 3}, {"word": "convention", "gloss": "准则", "sublist": 3}, {"word": "coordination", "gloss": "协调", "sublist": 3}, {"word": "core", "gloss": "核心的", "sublist": 3}, {"word": "corporate", "gloss": "大公司", "sublist": 3}, {"word": "corresponding", "gloss": "相应的", "sublist": 3}, {"word": "criteria", "gloss": "标准", "sublist": 3}, {"word": "deduction", "gloss": "减除", "sublist": 3}, {"word": "demonstrate", "gloss": "证明", "sublist": 3}, {"word": "document", "gloss": "文件", "sublist": 3}, {"word": "dominant", "gloss": "主导的", "sublist": 3}, {"word": "emphasis", "gloss": "重要性", "sublist": 3}, {"word": "ensure", "gloss": "确保", "sublist": 3}, {"word": "excluded", "gloss": "排除", "sublist": 3}, {"word": "framework", "gloss": "框架", "sublist": 3}, {"word": "funds", "gloss": "资金", "sublist": 3}, {"word": "illustrated", "gloss": "例给…插图", "sublist": 3}, {"word": "immigration", "gloss": "移民", "sublist": 3}, {"word": "implies", "gloss": "暗示", "sublist": 3}, {"word": "initial", "gloss": "开始的", "sublist": 3}, {"word": "instance", "gloss": "例子", "sublist": 3}, {"word": "interaction", "gloss": "互动", "sublist": 3}, {"word": "justification", "gloss": "证明正确", "sublist": 3}, {"word": "layer", "gloss": "层", "sublist": 3}, {"word": "link", "gloss": "连接", "sublist": 3}, {"word": "location", "gloss": "地点", "sublist": 3}, {"word": "maximum", "gloss": "最大", "sublist": 3}, {"word": "minorities", "gloss": "少数", "sublist": 3}, {"word": "negative", "gloss": "消极的", "sublist": 3}, {"word": "outcomes", "gloss": "结果", "sublist": 3}, {"word": "partnership", "gloss": "合作", "sublist": 3}, {"word": "philosophy", "gloss": "哲学", "sublist": 3}, {"word": "physical", "gloss": "身体的", "sublist": 3}, {"word": "proportion", "gloss": "部分比", "sublist": 3}, {"word": "publish", "gloss": "出版", "sublist": 3}, {"word": "reaction", "gloss": "反应", "sublist": 3}, {"word": "registered", "gloss": "登记", "sublist": 3}, {"word": "reliance", "gloss": "依靠", "sublist": 3}, {"word": "removed", "gloss": "移开", "sublist": 3}, {"word": "scheme", "gloss": "计划方案", "sublist": 3}, {"word": "sequence", "gloss": "顺序", "sublist": 3}, {"word": "sex", "gloss": "性", "sublist": 3}, {"word": "shift", "gloss": "转换", "sublist": 3}, {"word": "specified", "gloss": "具体说明的", "sublist": 3}, {"word": "sufficient", "gloss": "足够的", "sublist": 3}, {"word": "task", "gloss": "任务", "sublist": 3}, {"word": "technical", "gloss": "技术的", "sublist": 3}, {"word": "techniques", "gloss": "技术", "sublist": 3}, {"word": "technology", "gloss": "技术", "sublist": 3}, {"word": "validity", "gloss": "合法性", "sublist": 3}, {"word": "volume", "gloss": "量", "sublist": 3}, {"word": "access", "gloss": "获得", "sublist": 4}, {"word": "adequate", "gloss": "足够的", "sublist": 4}, {"word": "annual", "gloss": "年度的", "sublist": 4}, {"word": "apparent", "gloss": "明显的", "sublist": 4}, {"word": "approximate", "gloss": "近似", "sublist": 4}, {"word": "attitudes", "gloss": "态度", "sublist": 4}, {"word": "attributed", "gloss": "归因于", "sublist": 4}, {"word": "civil", "gloss": "国内的", "sublist": 4}, {"word": "code", "gloss": "代码", "sublist": 4}, {"word": "commitment", "gloss": "承诺", "sublist": 4}, {"word": "communication", "gloss": "交流", "sublist": 4}, {"word": "concentration", "gloss": "浓度", "sublist": 4}, {"word": "conference", "gloss": "会议", "sublist": 4}, {"word": "contrast", "gloss": "对比", "sublist": 4}, {"word": "cycle", "gloss": "循环", "sublist": 4}, {"word": "debate", "gloss": "辩论", "sublist": 4}, {"word": "despite", "gloss": "尽管", "sublist": 4}, {"word": "dimensions", "gloss": "维度", "sublist": 4}, {"word": "domestic", "gloss": "国内的", "sublist": 4}, {"word": "emerge", "gloss": "出现", "sublist": 4}, {"word": "error", "gloss": "错误", "sublist": 4}, {"word": "ethnic", "gloss": "民族的", "sublist": 4}, {"word": "goals", "gloss": "目标", "sublist": 4}, {"word": "granted", "gloss": "授予", "sublist": 4}, {"word": "hence", "gloss": "因此", "sublist": 4}, {"word": "hypothesis", "gloss": "假说", "sublist": 4}, {"word": "implementation", "gloss": "实施", "sublist": 4}, {"word": "implications", "gloss": "含意暗示", "sublist": 4}, {"word": "imposed", "gloss": "强加", "sublist": 4}, {"word": "integration", "gloss": "结合", "sublist": 4}, {"word": "internal", "gloss": "内部多", "sublist": 4}, {"word": "investigation", "gloss": "调查", "sublist": 4}, {"word": "job", "gloss": "工作", "sublist": 4}, {"word": "label", "gloss": "标签", "sublist": 4}, {"word": "mechanism", "gloss": "机制", "sublist": 4}, {"word": "obvious", "gloss": "明显的", "sublist": 4}, {"word": "occupational", "gloss": "职业的", "sublist": 4}, {"word": "option", "gloss": "选择", "sublist": 4}, {"word": "output", "gloss": "产出", "sublist": 4}, {"word": "overall", "gloss": "整体的", "sublist": 4}, {"word": "parallel", "gloss": "平行", "sublist": 4}, {"word": "parameters", "gloss": "参数", "sublist": 4}, {"word": "phase", "gloss": "阶段", "sublist": 4}, {"word": "predicted", "gloss": "预测", "sublist": 4}, {"word": "principal", "gloss": "主要的", "sublist": 4}, {"word": "prior", "gloss": "先前的", "sublist": 4}, {"word": "professional", "gloss": "专业的", "sublist": 4}, {"word": "project", "gloss": "项目", "sublist": 4}, {"word": "promote", "gloss": "促进", "sublist": 4}, {"word": "regime", "gloss": "政权", "sublist": 4}, {"word": "resolution", "gloss": "决心", "sublist": 4}, {"word": "retained", "gloss": "保留", "sublist": 4}, {"word": "series", "gloss": "系列", "sublist": 4}, {"word": "statistics", "gloss": "统计", "sublist": 4}, {"word": "status", "gloss": "地位", "sublist": 4}, {"word": "stress", "gloss": "压力", "sublist": 4}, {"word": "subsequent", "gloss": "紧随其后的", "sublist": 4}, {"word": "sum", "gloss": "总量", "sublist": 4}, {"word": "summary", "gloss": "总结", "sublist": 4}, {"word": "undertaken", "gloss": "承担", "sublist": 4}, {"word": "academic", "gloss": "学术的", "sublist": 5}, {"word": "adjustment", "gloss": "调整", "sublist": 5}, {"word": "alter", "gloss": "改变", "sublist": 5}, {"word": "amendment", "gloss": "修订", "sublist": 5}, {"word": "aware", "gloss": "注意到", "sublist": 5}, {"word": "capacity", "gloss": "能力", "sublist": 5}, {"word": "challenge", "gloss": "挑战", "sublist": 5}, {"word": "clause", "gloss": "从句", "sublist": 5}, {"word": "compounds", "gloss": "混合物", "sublist": 5}, {"word": "conflict", "gloss": "矛盾", "sublist": 5}, {"word": "consultation", "gloss": "咨询", "sublist": 5}, {"word": "contact", "gloss": "接触", "sublist": 5}, {"word": "decline", "gloss": "下降", "sublist": 5}, {"word": "discretion", "gloss": "谨慎", "sublist": 5}, {"word": "draft", "gloss": "草稿", "sublist": 5}, {"word": "enable", "gloss": "使…能", "sublist": 5}, {"word": "energy", "gloss": "能量", "sublist": 5}, {"word": "enforcement", "gloss": "强制执行", "sublist": 5}, {"word": "entities", "gloss": "实物", "sublist": 5}, {"word": "equivalent", "gloss": "相等的", "sublist": 5}, {"word": "evolution", "gloss": "进化", "sublist": 5}, {"word": "expansion", "gloss": "扩张", "sublist": 5}, {"word": "exposure", "gloss": "接触", "sublist": 5}, {"word": "external", "gloss": "外部的", "sublist": 5}, {"word": "facilitate", "gloss": "协助", "sublist": 5}, {"word": "fundamental", "gloss": "根本的", "sublist": 5}, {"word": "generated", "gloss": "产生", "sublist": 5}, {"word": "generation", "gloss": "代", "sublist": 5}, {"word": "image", "gloss": "图像", "sublist": 5}, {"word": "liberal", "gloss": "开明的", "sublist": 5}, {"word": "licence", "gloss": "执照", "sublist": 5}, {"word": "logic", "gloss": "逻辑", "sublist": 5}, {"word": "marginal", "gloss": "边缘的", "sublist": 5}, {"word": "medical", "gloss": "医学的", "sublist": 5}, {"word": "mental", "gloss": "精神的", "sublist": 5}, {"word": "modified", "gloss": "修改", "sublist": 5}, {"word": "monitoring", "gloss": "监督", "sublist": 5}, {"word": "network", "gloss": "网络", "sublist": 5}, {"word": "notion", "gloss": "概念", "sublist": 5}, {"word": "objective", "gloss": "客观的", "sublist": 5}, {"word": "orientation", "gloss": "定位", "sublist": 5}, {"word": "perspective", "gloss": "角度", "sublist": 5}, {"word": "precise", "gloss": "精准的", "sublist": 5}, {"word": "prime", "gloss": "主要的", "sublist": 5}, {"word": "psychology", "gloss": "心理学", "sublist": 5}, {"word": "pursue", "gloss": "追逐", "sublist": 5}, {"word": "ratio", "gloss": "比例", "sublist": 5}, {"word": "rejected", "gloss": "拒绝", "sublist": 5}, {"word": "revenue", "gloss": "税收", "sublist": 5}, {"word": "stability", "gloss": "稳定性", "sublist": 5}, {"word": "styles", "gloss": "风格", "sublist": 5}, {"word": "substitution", "gloss": "代替物", "sublist": 5}, {"word": "sustainable", "gloss": "可持续的", "sublist": 5}, {"word": "symbolic", "gloss": "象征的", "sublist": 5}, {"word": "target", "gloss": "目标", "sublist": 5}, {"word": "transition", "gloss": "过渡", "sublist": 5}, {"word": "trend", "gloss": "潮流", "sublist": 5}, {"word": "version", "gloss": "版本", "sublist": 5}, {"word": "welfare", "gloss": "福祉", "sublist": 5}, {"word": "whereas", "gloss": "却", "sublist": 5}, {"word": "abstract", "gloss": "摘要", "sublist": 6}, {"word": "accurate", "gloss": "准确的", "sublist": 6}, {"word": "acknowledge", "gloss": "承认", "sublist": 6}, {"word": "aggregate", "gloss": "总计", "sublist": 6}, {"word": "allocation", "gloss": "分配", "sublist": 6}, {"word": "assigned", "gloss": "指派", "sublist": 6}, {"word": "attached", "gloss": "粘附", "sublist": 6}, {"word": "author", "gloss": "作者", "sublist": 6}, {"word": "bond", "gloss": "纽带", "sublist": 6}, {"word": "brief", "gloss": "简洁的", "sublist": 6}, {"word": "capable", "gloss": "有能力的", "sublist": 6}, {"word": "cite", "gloss": "引用", "sublist": 6}, {"word": "cooperative", "gloss": "合作的", "sublist": 6}, {"word": "discrimination", "gloss": "歧视", "sublist": 6}, {"word": "display", "gloss": "显示", "sublist": 6}, {"word": "diversity", "gloss": "多样性", "sublist": 6}, {"word": "domain", "gloss": "领域", "sublist": 6}, {"word": "edition", "gloss": "版本", "sublist": 6}, {"word": "enhanced", "gloss": "提高", "sublist": 6}, {"word": "estate", "gloss": "地产", "sublist": 6}, {"word": "exceed", "gloss": "超过", "sublist": 6}, {"word": "expert", "gloss": "专家", "sublist": 6}, {"word": "explicit", "gloss": "明显的", "sublist": 6}, {"word": "federal", "gloss": "联邦的", "sublist": 6}, {"word": "fees", "gloss": "费用", "sublist": 6}, {"word": "flexibility", "gloss": "灵活性", "sublist": 6}, {"word": "furthermore", "gloss": "而且", "sublist": 6}, {"word": "gender", "gloss": "性别", "sublist": 6}, {"word": "ignored", "gloss": "忽视", "sublist": 6}, {"word": "incentive", "gloss": "刺激", "sublist": 6}, {"word": "incidence", "gloss": "发生", "sublist": 6}, {"word": "incorporate", "gloss": "纳入", "sublist": 6}, {"word": "index", "gloss": "索引", "sublist": 6}, {"word": "inhibition", "gloss": "内抑感", "sublist": 6}, {"word": "initiatives", "gloss": "主动性", "sublist": 6}, {"word": "input", "gloss": "输入", "sublist": 6}, {"word": "instructions", "gloss": "指示", "sublist": 6}, {"word": "intelligence", "gloss": "智力", "sublist": 6}, {"word": "interval", "gloss": "间隔", "sublist": 6}, {"word": "lecture", "gloss": "讲座", "sublist": 6}, {"word": "migration", "gloss": "迁徙", "sublist": 6}, {"word": "minimum", "gloss": "最小", "sublist": 6}, {"word": "ministry", "gloss": "部", "sublist": 6}, {"word": "motivation", "gloss": "动机", "sublist": 6}, {"word": "neutral", "gloss": "中立的", "sublist": 6}, {"word": "nevertheless", "gloss": "然而", "sublist": 6}, {"word": "overseas", "gloss": "海外的", "sublist": 6}, {"word": "precede", "gloss": "先于", "sublist": 6}, {"word": "presumption", "gloss": "推测", "sublist": 6}, {"word": "rational", "gloss": "合理的", "sublist": 6}, {"word": "recovery", "gloss": "恢复", "sublist": 6}, {"word": "revealed", "gloss": "揭示", "sublist": 6}, {"word": "scope", "gloss": "范围", "sublist": 6}, {"word": "subsidiary", "gloss": "次要的", "sublist": 6}, {"word": "tapes", "gloss": "带子", "sublist": 6}, {"word": "trace", "gloss": "追踪", "sublist": 6}, {"word": "transformation", "gloss": "蜕变", "sublist": 6}, {"word": "transport", "gloss": "交通", "sublist": 6}, {"word": "underlying", "gloss": "潜在的", "sublist": 6}, {"word": "utility", "gloss": "实用效用", "sublist": 6}, {"word": "adaptation", "gloss": "适应", "sublist": 7}, {"word": "adults", "gloss": "成年人", "sublist": 7}, {"word": "advocate", "gloss": "支持", "sublist": 7}, {"word": "aid", "gloss": "帮助", "sublist": 7}, {"word": "channel", "gloss": "渠道", "sublist": 7}, {"word": "chemical", "gloss": "化学的", "sublist": 7}, {"word": "classical", "gloss": "经典的", "sublist": 7}, {"word": "comprehensive", "gloss": "全面的", "sublist": 7}, {"word": "comprise", "gloss": "由…组成", "sublist": 7}, {"word": "confirmed", "gloss": "确定", "sublist": 7}, {"word": "contrary", "gloss": "相反的", "sublist": 7}, {"word": "converted", "gloss": "转换", "sublist": 7}, {"word": "couple", "gloss": "一对", "sublist": 7}, {"word": "decade", "gloss": "十年", "sublist": 7}, {"word": "definite", "gloss": "明确的", "sublist": 7}, {"word": "deny", "gloss": "否认", "sublist": 7}, {"word": "differentiation", "gloss": "区分", "sublist": 7}, {"word": "disposal", "gloss": "丢弃", "sublist": 7}, {"word": "dynamic", "gloss": "动态的", "sublist": 7}, {"word": "eliminate", "gloss": "消除", "sublist": 7}, {"word": "empirical", "gloss": "经验主义的", "sublist": 7}, {"word": "equipment", "gloss": "设备", "sublist": 7}, {"word": "extract", "gloss": "提取", "sublist": 7}, {"word": "file", "gloss": "文件", "sublist": 7}, {"word": "finite", "gloss": "有限的", "sublist": 7}, {"word": "foundation", "gloss": "基础", "sublist": 7}, {"word": "global", "gloss": "全球的", "sublist": 7}, {"word": "grade", "gloss": "成绩", "sublist": 7}, {"word": "guarantee", "gloss": "保证", "sublist": 7}, {"word": "hierarchical", "gloss": "分等级的", "sublist": 7}, {"word": "identical", "gloss": "相似的", "sublist": 7}, {"word": "ideology", "gloss": "意识形态", "sublist": 7}, {"word": "inferred", "gloss": "推断", "sublist": 7}, {"word": "innovation", "gloss": "创新", "sublist": 7}, {"word": "insert", "gloss": "嵌入", "sublist": 7}, {"word": "intervention", "gloss": "干预", "sublist": 7}, {"word": "isolate", "gloss": "使孤立", "sublist": 7}, {"word": "media", "gloss": "媒体", "sublist": 7}, {"word": "mode", "gloss": "模式", "sublist": 7}, {"word": "paradigm", "gloss": "范例", "sublist": 7}, {"word": "phenomenon", "gloss": "现象", "sublist": 7}, {"word": "priority", "gloss": "优先权", "sublist": 7}, {"word": "prohibited", "gloss": "禁止", "sublist": 7}, {"word": "publication", "gloss": "出版物", "sublist": 7}, {"word": "quotation", "gloss": "引用", "sublist": 7}, {"word": "release", "gloss": "释放", "sublist": 7}, {"word": "reverse", "gloss": "倒退", "sublist": 7}, {"word": "simulation", "gloss": "模仿", "sublist": 7}, {"word": "solely", "gloss": "独自的", "sublist": 7}, {"word": "somewhat", "gloss": "稍微", "sublist": 7}, {"word": "submit", "gloss": "提交", "sublist": 7}, {"word": "successive", "gloss": "连续的", "sublist": 7}, {"word": "survive", "gloss": "幸存", "sublist": 7}, {"word": "thesis", "gloss": "论文", "sublist": 7}, {"word": "topic", "gloss": "主题", "sublist": 7}, {"word": "transmission", "gloss": "传播", "sublist": 7}, {"word": "ultimately", "gloss": "最终地", "sublist": 7}, {"word": "unique", "gloss": "独特的", "sublist": 7}, {"word": "visible", "gloss": "可见的", "sublist": 7}, {"word": "voluntary", "gloss": "自愿的", "sublist": 7}, {"word": "abandon", "gloss": "放弃", "sublist": 8}, {"word": "accompanied", "gloss": "陪伴", "sublist": 8}, {"word": "accumulation", "gloss": "积累", "sublist": 8}, {"word": "ambiguous", "gloss": "模糊的", "sublist": 8}, {"word": "appendix", "gloss": "附录", "sublist": 8}, {"word": "appreciation", "gloss": "感激", "sublist": 8}, {"word": "arbitrary", "gloss": "武断的", "sublist": 8}, {"word": "automatically", "gloss": "自动的", "sublist": 8}, {"word": "bias", "gloss": "偏见", "sublist": 8}, {"word": "chart", "gloss": "图表", "sublist": 8}, {"word": "clarity", "gloss": "清楚", "sublist": 8}, {"word": "commodity", "gloss": "商品", "sublist": 8}, {"word": "complement", "gloss": "补充", "sublist": 8}, {"word": "conformity", "gloss": "遵守", "sublist": 8}, {"word": "contemporary", "gloss": "现代的", "sublist": 8}, {"word": "contradiction", "gloss": "矛盾", "sublist": 8}, {"word": "crucial", "gloss": "重要的", "sublist": 8}, {"word": "currency", "gloss": "货币", "sublist": 8}, {"word": "denote", "gloss": "指示", "sublist": 8}, {"word": "detected", "gloss": "察觉", "sublist": 8}, {"word": "deviation", "gloss": "偏离", "sublist": 8}, {"word": "displacement", "gloss": "位移", "sublist": 8}, {"word": "dramatic", "gloss": "戏剧的", "sublist": 8}, {"word": "eventually", "gloss": "最后的", "sublist": 8}, {"word": "exhibit", "gloss": "展示", "sublist": 8}, {"word": "exploitation", "gloss": "充分利用", "sublist": 8}, {"word": "fluctuations", "gloss": "波动", "sublist": 8}, {"word": "guidelines", "gloss": "指导", "sublist": 8}, {"word": "highlighted", "gloss": "强调", "sublist": 8}, {"word": "implicit", "gloss": "含蓄的", "sublist": 8}, {"word": "induced", "gloss": "引诱", "sublist": 8}, {"word": "inevitably", "gloss": "不可避免的", "sublist": 8}, {"word": "infrastructure", "gloss": "基础设施", "sublist": 8}, {"word": "inspection", "gloss": "检查", "sublist": 8}, {"word": "intensity", "gloss": "强度", "sublist": 8}, {"word": "manipulation", "gloss": "操控", "sublist": 8}, {"word": "minimised", "gloss": "最小化", "sublist": 8}, {"word": "nuclear", "gloss": "核", "sublist": 8}, {"word": "offset", "gloss": "抵消", "sublist": 8}, {"word": "paragraph", "gloss": "段落", "sublist": 8}, {"word": "plus", "gloss": "加", "sublist": 8}, {"word": "practitioners", "gloss": "从业者", "sublist": 8}, {"word": "predominantly", "gloss": "主导的", "sublist": 8}, {"word": "prospect", "gloss": "前景", "sublist": 8}, {"word": "radical", "gloss": "根本的", "sublist": 8}, {"word": "random", "gloss": "随意的", "sublist": 8}, {"word": "reinforced", "gloss": "加强", "sublist": 8}, {"word": "restore", "gloss": "储存", "sublist": 8}, {"word": "revision", "gloss": "修订", "sublist": 8}, {"word": "schedule", "gloss": "行程表", "sublist": 8}, {"word": "tension", "gloss": "紧张", "sublist": 8}, {"word": "termination", "gloss": "终结", "sublist": 8}, {"word": "theme", "gloss": "主题", "sublist": 8}, {"word": "thereby", "gloss": "因此", "sublist": 8}, {"word": "uniform", "gloss": "不变的", "sublist": 8}, {"word": "vehicle", "gloss": "工具轿车", "sublist": 8}, {"word": "via", "gloss": "通过", "sublist": 8}, {"word": "virtually", "gloss": "几乎", "sublist": 8}, {"word": "visual", "gloss": "视觉的", "sublist": 8}, {"word": "widespread", "gloss": "普遍的", "sublist": 8}, {"word": "accommodation", "gloss": "住宿", "sublist": 9}, {"word": "analogous", "gloss": "类比的", "sublist": 9}, {"word": "anticipated", "gloss": "预料", "sublist": 9}, {"word": "assurance", "gloss": "确保", "sublist": 9}, {"word": "attained", "gloss": "获得", "sublist": 9}, {"word": "behalf", "gloss": "为了...的利益", "sublist": 9}, {"word": "bulk", "gloss": "体积", "sublist": 9}, {"word": "ceases", "gloss": "停止", "sublist": 9}, {"word": "coherence", "gloss": "协调的", "sublist": 9}, {"word": "coincide", "gloss": "同时发生", "sublist": 9}, {"word": "commenced", "gloss": "开始", "sublist": 9}, {"word": "concurrent", "gloss": "同时发生的", "sublist": 9}, {"word": "confined", "gloss": "限制", "sublist": 9}, {"word": "controversy", "gloss": "争执", "sublist": 9}, {"word": "conversely", "gloss": "相反的", "sublist": 9}, {"word": "device", "gloss": "装置", "sublist": 9}, {"word": "devoted", "gloss": "投入", "sublist": 9}, {"word": "diminished", "gloss": "减少", "sublist": 9}, {"word": "distorted/distortion", "gloss": "扭曲", "sublist": 9}, {"word": "duration", "gloss": "持续", "sublist": 9}, {"word": "erosion", "gloss": "腐蚀", "sublist": 9}, {"word": "ethical", "gloss": "道德的", "sublist": 9}, {"word": "format", "gloss": "布局", "sublist": 9}, {"word": "founded", "gloss": "建立", "sublist": 9}, {"word": "incompatible", "gloss": "不兼容的", "sublist": 9}, {"word": "inherent", "gloss": "内在的", "sublist": 9}, {"word": "insights", "gloss": "洞察力", "sublist": 9}, {"word": "integral", "gloss": "必需的", "sublist": 9}, {"word": "intermediate", "gloss": "中间的", "sublist": 9}, {"word": "manual", "gloss": "用手的", "sublist": 9}, {"word": "mature", "gloss": "成熟的", "sublist": 9}, {"word": "mediation", "gloss": "调停", "sublist": 9}, {"word": "medium", "gloss": "媒介", "sublist": 9}, {"word": "military", "gloss": "军事的", "sublist": 9}, {"word": "minimal", "gloss": "最小的", "sublist": 9}, {"word": "mutual", "gloss": "双方的", "sublist": 9}, {"word": "norms", "gloss": "惯例", "sublist": 9}, {"word": "overlap", "gloss": "重合", "sublist": 9}, {"word": "passive", "gloss": "消极的", "sublist": 9}, {"word": "portion", "gloss": "比例", "sublist": 9}, {"word": "preliminary", "gloss": "基础的", "sublist": 9}, {"word": "protocol", "gloss": "惯例", "sublist": 9}, {"word": "qualitative", "gloss": "质的", "sublist": 9}, {"word": "refine", "gloss": "提炼", "sublist": 9}, {"word": "relaxed", "gloss": "放松的", "sublist": 9}, {"word": "restraints", "gloss": "限制", "sublist": 9}, {"word": "revolution", "gloss": "革命", "sublist": 9}, {"word": "rigid", "gloss": "严格的", "sublist": 9}, {"word": "route", "gloss": "线路", "sublist": 9}, {"word": "scenario", "gloss": "梗概", "sublist": 9}, {"word": "sphere", "gloss": "球面领域", "sublist": 9}, {"word": "subordinate", "gloss": "下级的", "sublist": 9}, {"word": "supplementary", "gloss": "补充道", "sublist": 9}, {"word": "suspended", "gloss": "暂停", "sublist": 9}, {"word": "team", "gloss": "团队", "sublist": 9}, {"word": "temporary", "gloss": "暂时的", "sublist": 9}, {"word": "trigger", "gloss": "引起", "sublist": 9}, {"word": "unified", "gloss": "统一的", "sublist": 9}, {"word": "violation", "gloss": "违背", "sublist": 9}, {"word": "vision", "gloss": "视力", "sublist": 9}, {"word": "adjacent", "gloss": "比邻的", "sublist": 10}, {"word": "albeit", "gloss": "尽管", "sublist": 10}, {"word": "assembly", "gloss": "聚集到一起的人", "sublist": 10}, {"word": "collapse", "gloss": "倒塌", "sublist": 10}, {"word": "colleagues", "gloss": "同事", "sublist": 10}, {"word": "compiled", "gloss": "汇编", "sublist": 10}, {"word": "conceived", "gloss": "构思", "sublist": 10}, {"word": "convinced", "gloss": "使信服", "sublist": 10}, {"word": "depression", "gloss": "萧条降低", "sublist": 10}, {"word": "encountered", "gloss": "面临", "sublist": 10}, {"word": "enormous", "gloss": "巨大的", "sublist": 10}, {"word": "forthcoming", "gloss": "即将到来的", "sublist": 10}, {"word": "inclination", "gloss": "倾向", "sublist": 10}, {"word": "integrity", "gloss": "完整，诚实", "sublist": 10}, {"word": "intrinsic", "gloss": "内在的", "sublist": 10}, {"word": "invoked", "gloss": "引起产生", "sublist": 10}, {"word": "levy", "gloss": "征收", "sublist": 10}, {"word": "likewise", "gloss": "同样", "sublist": 10}, {"word": "nonetheless", "gloss": "尽管如此", "sublist": 10}, {"word": "notwithstanding", "gloss": "尽管", "sublist": 10}, {"word": "odd", "gloss": "古怪的", "sublist": 10}, {"word": "ongoing", "gloss": "持续的", "sublist": 10}, {"word": "panel", "gloss": "委员会，小组", "sublist": 10}, {"word": "persistent", "gloss": "坚持不懈的", "sublist": 10}, {"word": "posed", "gloss": "形成构成", "sublist": 10}, {"word": "reluctant", "gloss": "不情愿的", "sublist": 10}, {"word": "so-called", "gloss": "所谓的", "sublist": 10}, {"word": "straightforward", "gloss": "易懂的", "sublist": 10}, {"word": "undergo", "gloss": "经受", "sublist": 10}, {"word": "whereby", "gloss": "借", "sublist": 10}];
+const TOTAL = WORDS.length; // 570
+const DAILY_GOAL = 285;
+const GRADES = ["again", "hard", "good", "easy"];
+const GRADE_UI = [
+  { grade: "again", label: "重来", color: "#ff5147" },
+  { grade: "hard", label: "困难", color: "#ffb01e" },
+  { grade: "good", label: "记得", color: "#7bc47f" },
+  { grade: "easy", label: "简单", color: "#35a7e8" },
+];
+const LEVEL_NAMES = ["未学", "生词", "熟词", "精通"];
+const JOKER_IDS = ["joker_mult", "joker_chips", "joker_guard", "joker_hand"];
+const JOKER_DEFS = {
+  joker_mult: { name: "倍率小丑", desc: "连对倍率 +1" },
+  joker_chips: { name: "筹码小丑", desc: "每张答对 +20 筹码" },
+  joker_guard: { name: "守心小丑", desc: "答错不断连对" },
+  joker_hand: { name: "大手小丑", desc: "每手 +1 张牌" },
+};
+const EDITION_MULT = { normal: 1, foil: 2, holo: 3, polychrome: 4 };
+const EDITION_UI = {
+  normal: { label: "普通", color: "#9db3a4" },
+  foil: { label: "闪箔", color: "#7dd3fc" },
+  holo: { label: "全息", color: "#f0abfc" },
+  polychrome: { label: "镭射", color: "#fda4af" },
+};
+const SHOP_ITEMS = [
+  { id: "joker_mult", kind: "小丑牌", name: "倍率小丑", desc: "永久：连对倍率 +1，稀有版本加得更多", price: 5 },
+  { id: "joker_chips", kind: "小丑牌", name: "筹码小丑", desc: "永久：每张答对 +20 筹码，稀有版本更多", price: 5 },
+  { id: "joker_guard", kind: "小丑牌", name: "守心小丑", desc: "永久：答错不断连对", price: 6 },
+  { id: "joker_hand", kind: "小丑牌", name: "大手小丑", desc: "永久：每手 +1 张牌", price: 7 },
+  { id: "tarot_wheel", kind: "塔罗牌", name: "命运之轮", desc: "一次性：下一轮盲注目标 −30%", price: 4 },
+  { id: "tarot_hermit", kind: "塔罗牌", name: "隐者", desc: "一次性：5 个已精通词的复习推迟 7 天", price: 3 },
+  { id: "planet_en2zh", kind: "星球牌", name: "水星", desc: "升级：测验英→中得分 +50%", price: 6 },
+  { id: "planet_zh2en", kind: "星球牌", name: "金星", desc: "升级：测验中→英得分 +50%", price: 6 },
+];
+
+// ===== 持久化（localStorage）=====
+const LS_KEY = "beici570.apk.v1";
+function defaultDB() {
+  return {
+    progress: {}, // word -> {sublist, level, intervalDays, dueAt, reps, lapses, firstSeenDay}
+    logs: [], // {day, kind, correct, isFirst}
+    wrongWords: [], // 测验里选错的词（去重），错词测验专用
+    startDay: null,
+    extraDay: null,
+    extraAmount: 0,
+    game: { coins: 0, round: 1, jokers: [], planetEn2zh: 0, planetZh2en: 0, targetDownNext: false },
+    bgmOn: true,
+    sfxOn: true,
+  };
+}
+let DB = defaultDB();
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object") {
+      DB = Object.assign(defaultDB(), parsed);
+      DB.game = Object.assign(defaultDB().game, parsed.game || {});
+      if (!DB.progress || typeof DB.progress !== "object") DB.progress = {};
+      if (!Array.isArray(DB.logs)) DB.logs = [];
+      if (!Array.isArray(DB.wrongWords)) DB.wrongWords = [];
+      if (!Array.isArray(DB.game.jokers)) DB.game.jokers = [];
+    }
+  }
+} catch (e) { /* 存储不可用时按新进度开始 */ }
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); } catch (e) { /* 忽略 */ }
+}
+
+// ===== 日期工具（Asia/Shanghai）=====
+function dayKeyOf(ms) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date(ms));
+}
+function dayDiff(a, b) {
+  const da = new Date(a + "T00:00:00+08:00").getTime();
+  const db = new Date(b + "T00:00:00+08:00").getTime();
+  return Math.round((db - da) / 86400000);
+}
+function fmtInterval(days) {
+  if (days < 1) return Math.max(1, Math.round(days * 1440)) + "分钟";
+  if (days < 2) return "1天";
+  return Math.round(days) + "天";
+}
+function nextIntervals(prevInterval) {
+  return {
+    again: "10分钟",
+    hard: fmtInterval(prevInterval ? Math.max(1, prevInterval * 1.2) : 1),
+    good: fmtInterval(prevInterval && prevInterval >= 1 ? prevInterval * 2.2 : 3),
+    easy: fmtInterval(prevInterval && prevInterval >= 1 ? prevInterval * 3.5 : 7),
+  };
+}
+function levelFor(reps, intervalDays) {
+  if (reps >= 5 || intervalDays >= 7) return 3;
+  if (reps >= 3 || intervalDays >= 3) return 2;
+  if (reps >= 1) return 1;
+  return 0;
+}
+function jokerEffects(jokers) {
+  let bonusMult = 0, bonusChips = 0, guard = false, extraCards = 0;
+  for (const j of jokers) {
+    const m = EDITION_MULT[j.edition] || 1;
+    if (j.id === "joker_mult") bonusMult += m;
+    else if (j.id === "joker_chips") bonusChips += 20 * m;
+    else if (j.id === "joker_guard") guard = true;
+    else if (j.id === "joker_hand") extraCards += j.edition === "polychrome" ? 2 : 1;
+  }
+  return { bonusMult, bonusChips, guard, extraCards };
+}
+function blindTarget(round, discounted) {
+  const base = Math.round((300 * Math.pow(1.5, round - 1)) / 10) * 10;
+  return discounted ? Math.round((base * 0.7) / 10) * 10 : base;
+}
+function rollEdition() {
+  const r = Math.random();
+  if (r < 0.05) return "polychrome";
+  if (r < 0.15) return "holo";
+  if (r < 0.3) return "foil";
+  return "normal";
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+// ===== 派生状态 =====
+function derived() {
+  const today = dayKeyOf(Date.now());
+  const dayIndex = DB.startDay ? Math.max(0, dayDiff(DB.startDay, today)) : 0;
+  const extra = DB.extraDay === today ? DB.extraAmount : 0;
+  const dailyLimit = DAILY_GOAL + extra;
+  let todayNew = 0, totalLearned = 0;
+  for (const w in DB.progress) {
+    totalLearned++;
+    if (DB.progress[w].firstSeenDay === today) todayNew++;
+  }
+  const ret = { total: 0, correct: 0, newTotal: 0, newCorrect: 0, reviewTotal: 0, reviewCorrect: 0 };
+  const cal = {};
+  let todayTotal = 0;
+  for (const l of DB.logs) {
+    ret.total++; ret.correct += l.correct ? 1 : 0;
+    if (l.isFirst) { ret.newTotal++; ret.newCorrect += l.correct ? 1 : 0; }
+    else { ret.reviewTotal++; ret.reviewCorrect += l.correct ? 1 : 0; }
+    cal[l.day] = (cal[l.day] || 0) + 1;
+    if (l.day === today) todayTotal++;
+  }
+  return { today, dayIndex, dailyLimit, todayNew, todayTotal, totalLearned, ret, cal };
+}
+function buildQueue(d) {
+  const now = Date.now();
+  const due = WORDS.filter((w) => {
+    const p = DB.progress[w.word];
+    return p && p.dueAt <= now;
+  }).sort((a, b) => (DB.progress[a.word].dueAt || 0) - (DB.progress[b.word].dueAt || 0));
+  const fresh = d.todayNew >= d.dailyLimit ? [] : WORDS.filter((w) => {
+    if (DB.progress[w.word]) return false;
+    if (d.dayIndex === 0) return w.sublist <= 5;
+    return true;
+  });
+  return due.concat(fresh);
+}
+
+// ===== 音频引擎：BGM 爵士链（0.9 倍速 + 低通 3.6kHz + 低频暖 shelf +4dB + 混响 wet 0.16），音效直通 =====
+const A = "assets/audio/";
+const BGMS = [A + "music1.ogg", A + "music2.ogg", A + "music3.ogg", A + "music4.ogg", A + "music5.ogg"];
+const COINS = [1, 2, 3, 4, 5, 6, 7].map((n) => A + "coin" + n + ".ogg");
+const TAROTS = [A + "tarot1.ogg", A + "tarot2.ogg"];
+const FOILS = [A + "foil1.ogg", A + "foil2.ogg"];
+const WHOOSHES = [A + "whoosh.ogg", A + "whoosh1.ogg", A + "whoosh2.ogg"];
+const BGM_RATE = 0.9;
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function makeImpulse(ctx, seconds, decay) {
+  const rate = ctx.sampleRate;
+  const len = Math.floor(rate * seconds);
+  const buffer = ctx.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buffer;
+}
+const audio = {
+  bgmEl: null, bgmIdx: 0, started: false, volume: 0.25,
+  actx: null, bgmGain: null, duckUntil: 0,
+  get bgmOn() { return DB.bgmOn; },
+  get sfxOn() { return DB.sfxOn; },
+  applyVolume() {
+    const target = DB.bgmOn ? this.volume : 0;
+    if (this.bgmGain && this.actx) this.bgmGain.gain.setTargetAtTime(target, this.actx.currentTime, 0.1);
+    else if (this.bgmEl) this.bgmEl.volume = target;
+  },
+  startBgm() {
+    if (this.started) return;
+    this.started = true;
+    const el = new Audio(BGMS[0]);
+    el.crossOrigin = "anonymous";
+    el.playbackRate = BGM_RATE;
+    el.preservesPitch = false;
+    el.mozPreservesPitch = false;
+    el.addEventListener("ended", () => {
+      this.bgmIdx = (this.bgmIdx + 1) % BGMS.length;
+      el.src = BGMS[this.bgmIdx];
+      el.playbackRate = BGM_RATE;
+      el.preservesPitch = false;
+      el.play().catch(() => {});
+    });
+    this.bgmEl = el;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error("no webaudio");
+      const actx = new AC();
+      const source = actx.createMediaElementSource(el);
+      const warmth = actx.createBiquadFilter();
+      warmth.type = "lowshelf"; warmth.frequency.value = 220; warmth.gain.value = 4;
+      const lowpass = actx.createBiquadFilter();
+      lowpass.type = "lowpass"; lowpass.frequency.value = 3600; lowpass.Q.value = 0.4;
+      const master = actx.createGain();
+      master.gain.value = DB.bgmOn ? this.volume : 0;
+      const reverb = actx.createConvolver();
+      reverb.buffer = makeImpulse(actx, 1.9, 2.6);
+      const wet = actx.createGain(); wet.gain.value = 0.16;
+      source.connect(warmth);
+      warmth.connect(lowpass);
+      lowpass.connect(master);
+      lowpass.connect(reverb);
+      reverb.connect(wet);
+      wet.connect(master);
+      master.connect(actx.destination);
+      this.actx = actx;
+      this.bgmGain = master;
+      actx.resume().catch(() => {});
+    } catch (e) {
+      el.volume = DB.bgmOn ? this.volume : 0;
+    }
+    el.play().catch(() => {});
+  },
+  duck() {
+    if (!DB.bgmOn) return;
+    const now = performance.now();
+    this.duckUntil = now + 500;
+    if (this.bgmGain && this.actx) {
+      this.bgmGain.gain.setTargetAtTime(this.volume * 0.4, this.actx.currentTime, 0.03);
+      const self = this;
+      setTimeout(() => {
+        if (performance.now() >= self.duckUntil - 20 && DB.bgmOn && self.bgmGain && self.actx) {
+          self.bgmGain.gain.setTargetAtTime(self.volume, self.actx.currentTime, 0.15);
+        }
+      }, 520);
+    } else if (this.bgmEl) {
+      const el = this.bgmEl;
+      el.volume = this.volume * 0.4;
+      setTimeout(() => { if (DB.bgmOn) el.volume = this.volume; }, 500);
+    }
+  },
+  play(src) {
+    if (!DB.sfxOn) return;
+    this.duck();
+    const el = new Audio(src);
+    el.volume = 0.9;
+    el.play().catch(() => {});
+  },
+  coin() { this.play(pick(COINS)); },
+  multhit1() { this.play(A + "multhit1.ogg"); },
+  multhit2() { this.play(A + "multhit2.ogg"); },
+  goldSeal() { this.play(A + "gold_seal.ogg"); },
+  negative() { this.play(A + "negative.ogg"); },
+  explosion() { this.play(A + "explosion1.ogg"); },
+  tarot() { this.play(pick(TAROTS)); },
+  foil() { this.play(pick(FOILS)); },
+  holo() { this.play(A + "holo1.ogg"); },
+  polychrome() { this.play(A + "polychrome1.ogg"); },
+  glass() { this.play(A + "glass1.ogg"); },
+  win() { this.play(A + "win.ogg"); },
+  gongWin() { this.play(A + "gong.ogg"); const s = this; setTimeout(() => s.play(A + "win.ogg"), 900); },
+  chips(big) { this.play(A + (big ? "chips2.ogg" : "chips1.ogg")); },
+  button() { this.play(A + "button.ogg"); },
+  cancel() { this.play(A + "cancel.ogg"); },
+  card() { this.play(A + "card1.ogg"); },
+  cardFan() { this.play(A + "cardFan2.ogg"); },
+  whoosh() { this.play(pick(WHOOSHES)); },
+  slice() { this.play(A + "slice1.ogg"); },
+};
+
+// ===== 数字滚动动画 =====
+const displayed = { coins: DB.game.coins, score: 0, quiz: 0 };
+const animRafs = {};
+function animateNum(key, el, to) {
+  if (!el) return;
+  const from = displayed[key];
+  if (from === to) { el.textContent = String(to); return; }
+  if (animRafs[key]) cancelAnimationFrame(animRafs[key]);
+  let start = null;
+  const dur = Math.min(650, 180 + Math.abs(to - from) * 2);
+  const tick = (t) => {
+    if (start === null) start = t;
+    const p = Math.min(1, Math.max(0, (t - start) / dur));
+    const eased = 1 - Math.pow(1 - p, 3);
+    const v = Math.round(from + (to - from) * eased);
+    displayed[key] = v;
+    el.textContent = String(v);
+    if (p < 1) animRafs[key] = requestAnimationFrame(tick);
+  };
+  animRafs[key] = requestAnimationFrame(tick);
+}
+
+// ===== 会话状态（不落盘）=====
+const S = {
+  view: "quiz",
+  started: false,
+  phase: "ready", // ready | playing | settled
+  hand: [], idx: 0, flipped: false,
+  handTarget: 300, score: 0, combo: 0, bestCombo: 0,
+  lastGain: null, // {gain, key}
+  settleInfo: null, // {passed, reward, interest}
+  pendingDraw: false, drawUsed: false, drawResult: null,
+  drawOpen: false, drawOptions: [],
+  shopOpen: false, shopMsg: null,
+  toast: null, // {text, key}
+  confirmReset: false,
+  gradedKey: "", learnWord: "",
+  celebrated: "",
+};
+const Q = { mode: "en2zh", q: null, phase: "ready", hand: [], idx: 0, handTarget: 300, combo: 0, best: 0, score: 0, answered: 0, lastGain: null, settleInfo: null, tarotCount: 0, tarotThreshold: 20 + Math.floor(Math.random() * 11) };
+const W = { mode: "en2zh", q: null };
+
+// ===== 游戏动作（本地版，原服务端逻辑）=====
+function gradeWord(word, grade) {
+  const now = Date.now();
+  const today = dayKeyOf(now);
+  const prev = DB.progress[word.word] || null;
+  const prevLevel = prev ? prev.level : 0;
+  const prevInterval = prev ? prev.intervalDays : 0;
+  const isFirst = !prev;
+  let intervalDays;
+  if (grade === "again") intervalDays = 10 / 1440;
+  else if (grade === "hard") intervalDays = prev ? Math.max(1, prevInterval * 1.2) : 1;
+  else if (grade === "good") intervalDays = prev && prevInterval >= 1 ? prevInterval * 2.2 : 3;
+  else intervalDays = prev && prevInterval >= 1 ? prevInterval * 3.5 : 7;
+  intervalDays = Math.min(intervalDays, 60);
+  const reps = (prev ? prev.reps : 0) + 1;
+  const lapses = (prev ? prev.lapses : 0) + (grade === "again" ? 1 : 0);
+  const level = levelFor(reps, intervalDays);
+  const graduated = prevInterval < 14 && intervalDays >= 14 && level === 3;
+  DB.progress[word.word] = {
+    sublist: word.sublist, level, intervalDays,
+    dueAt: now + Math.round(intervalDays * 86400000),
+    reps, lapses, firstSeenDay: prev ? prev.firstSeenDay : today,
+  };
+  DB.logs.push({ day: today, kind: "learn", correct: grade === "good" || grade === "easy", isFirst });
+  if (!DB.startDay) DB.startDay = today;
+  save();
+  return { level, prevLevel, graduated };
+}
+function recordQuiz(word, correct) {
+  const today = dayKeyOf(Date.now());
+  const prev = DB.progress[word.word] || null;
+  DB.logs.push({ day: today, kind: "quiz", correct: !!correct, isFirst: !prev });
+  if (!correct) {
+    if (!Array.isArray(DB.wrongWords)) DB.wrongWords = [];
+    if (DB.wrongWords.indexOf(word.word) === -1) DB.wrongWords.push(word.word);
+  }
+  if (prev && correct) {
+    const intervalDays = Math.min(60, Math.max(prev.intervalDays, 1) * 1.3);
+    prev.intervalDays = intervalDays;
+    prev.dueAt = Date.now() + Math.round(intervalDays * 86400000);
+    prev.level = levelFor(prev.reps, intervalDays);
+  }
+  save();
+}
+function settleRound(passed, score) {
+  let reward = 0, interest = 0;
+  if (passed) {
+    reward = 4 + Math.min(10, Math.floor(score / 200));
+    interest = Math.min(5, Math.floor(DB.game.coins / 5));
+    DB.game.coins += reward + interest;
+    DB.game.round += 1;
+    DB.game.targetDownNext = false;
+    save();
+  }
+  return { reward, interest };
+}
+function skipRound() {
+  DB.game.coins += 4;
+  DB.game.round += 1;
+  DB.game.targetDownNext = false;
+  save();
+}
+function claimJoker(id) {
+  const edition = rollEdition();
+  DB.game.jokers.push({ id, edition });
+  save();
+  return edition;
+}
+function buyItem(itemId) {
+  const item = SHOP_ITEMS.find((i) => i.id === itemId);
+  const g = DB.game;
+  if (!item) return { ok: false, reason: "没有这件商品。", edition: null };
+  if (g.coins < item.price) return { ok: false, reason: "金币不够。", edition: null };
+  if (itemId === "planet_en2zh" && g.planetEn2zh >= 3) return { ok: false, reason: "英→中已经满级。", edition: null };
+  if (itemId === "planet_zh2en" && g.planetZh2en >= 3) return { ok: false, reason: "中→英已经满级。", edition: null };
+  if (itemId === "tarot_wheel" && g.targetDownNext) return { ok: false, reason: "已经有一张待生效的命运之轮。", edition: null };
+  g.coins -= item.price;
+  let edition = null;
+  if (item.kind === "小丑牌") {
+    edition = rollEdition();
+    g.jokers.push({ id: itemId, edition });
+  } else if (itemId === "tarot_wheel") {
+    g.targetDownNext = true;
+  } else if (itemId === "tarot_hermit") {
+    const targets = Object.keys(DB.progress)
+      .map((w) => ({ word: w, p: DB.progress[w] }))
+      .filter((t) => t.p.level >= 3)
+      .sort((a, b) => a.p.dueAt - b.p.dueAt)
+      .slice(0, 5);
+    for (const t of targets) t.p.dueAt += 7 * 86400000;
+  } else if (itemId === "planet_en2zh") g.planetEn2zh += 1;
+  else if (itemId === "planet_zh2en") g.planetZh2en += 1;
+  save();
+  return { ok: true, reason: null, edition };
+}
+function addExtraToday(amount) {
+  const today = dayKeyOf(Date.now());
+  const cur = DB.extraDay === today ? DB.extraAmount : 0;
+  DB.extraDay = today;
+  DB.extraAmount = cur + amount;
+  save();
+}
+function resetAll() {
+  const keep = { bgmOn: DB.bgmOn, sfxOn: DB.sfxOn };
+  DB = defaultDB();
+  DB.bgmOn = keep.bgmOn; DB.sfxOn = keep.sfxOn;
+  save();
+  S.flipped = false; S.learnWord = ""; S.gradedKey = "";
+  S.pendingDraw = false; S.drawUsed = false; S.drawResult = null;
+  S.shopOpen = false; S.drawOpen = false; S.confirmReset = false; S.celebrated = ""; S.toast = null;
+  Q.phase = "ready"; Q.hand = []; Q.idx = 0; Q.q = null;
+  Q.combo = 0; Q.best = 0; Q.score = 0; Q.answered = 0; Q.lastGain = null; Q.settleInfo = null;
+  Q.tarotCount = 0;
+  W.q = null; W.mode = "en2zh";
+  displayed.quiz = 0;
+}
+
+// ===== 渲染 =====
+const app = document.getElementById("app");
+const MUSIC_SVG = (off) =>
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" opacity="' +
+  (off ? "0.45" : "1") + '"><path d="M9 18.5V6l11-2.2V15"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="17.5" cy="15" r="2.5"/>' +
+  (off ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
+const BELL_SVG = (off) =>
+  '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" opacity="' +
+  (off ? "0.45" : "1") + '"><path d="M6 9.5a6 6 0 1 1 12 0c0 4.5 1.8 5.8 1.8 5.8H4.2S6 14 6 9.5"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>' +
+  (off ? '<line x1="3" y1="3" x2="21" y2="21"/>' : "") + "</svg>";
+
+function render() {
+  const d = derived();
+  const wrongCount = Array.isArray(DB.wrongWords) ? DB.wrongWords.length : 0;
+  let main = "";
+  if (S.view === "play") main = renderPlay(d);
+  else if (S.view === "quiz") main = renderQuiz(d);
+  else if (S.view === "wrong") main = renderWrong(d);
+  else main = renderProgress(d);
+
+  app.innerHTML =
+    '<header class="topbar col">' +
+      '<div class="meta">' +
+        (DB.startDay ? "第 " + (d.dayIndex + 1) + " 天" : "2 天背完 570 词") +
+        "  ·  已学 " + d.totalLearned + "/" + TOTAL +
+      "</div>" +
+      '<div class="tools">' +
+        '<button type="button" class="icon-btn" data-act="toggle-bgm" aria-label="' + (DB.bgmOn ? "关闭背景音乐" : "打开背景音乐") + '">' + MUSIC_SVG(!DB.bgmOn) + "</button>" +
+        '<button type="button" class="icon-btn" data-act="toggle-sfx" aria-label="' + (DB.sfxOn ? "关闭音效" : "打开音效") + '">' + BELL_SVG(!DB.sfxOn) + "</button>" +
+      "</div>" +
+    "</header>" +
+    '<main class="col">' + main + "</main>" +
+    '<nav class="bottom" aria-label="主导航"><div class="col row">' +
+      '<button type="button" class="main-tab" data-act="nav" data-view="quiz" aria-label="测验"' + (S.view === "quiz" ? ' aria-current="page"' : "") + ">测验</button>" +
+      '<div class="sub">' +
+        '<button type="button" data-act="nav" data-view="wrong" aria-label="错词测验，共' + wrongCount + '个错词"' + (S.view === "wrong" ? ' aria-current="page"' : "") + '>错词测验<span class="tabnum" style="font-size:0.75rem;margin-left:0.25rem;color:var(--gold)">' + wrongCount + "</span></button>" +
+        '<button type="button" data-act="nav" data-view="play" aria-label="背词"' + (S.view === "play" ? ' aria-current="page"' : "") + ">背词</button>" +
+        '<button type="button" data-act="nav" data-view="progress" aria-label="进度"' + (S.view === "progress" ? ' aria-current="page"' : "") + ">进度</button>" +
+      "</div>" +
+    "</div></nav>" +
+    (S.toast && S.view === "quiz" && Q.phase === "playing"
+      ? '<div class="toast-wrap"><p class="toast toast-in" id="toast-el">' + esc(S.toast.text) + "</p></div>"
+      : "") +
+    (S.drawOpen ? renderDrawSheet() : "") +
+    (S.shopOpen ? renderShopSheet() : "");
+
+  const quizEl = document.getElementById("quiz-score-num");
+  if (quizEl) animateNum("quiz", quizEl, Q.score);
+  if (S.view === "play") afterRenderLearn(d);
+}
+
+function jokerPills(panel) {
+  const g = DB.game;
+  if (!g.jokers.length) return "";
+  return g.jokers.map((j, i) => {
+    const def = JOKER_DEFS[j.id];
+    const ed = EDITION_UI[j.edition] || EDITION_UI.normal;
+    if (!def) return "";
+    return '<span class="pill' + (panel ? " pill-panel" : "") + '">' + esc(def.name) +
+      (j.edition !== "normal" ? ' <span style="color:' + ed.color + '">· ' + ed.label + "</span>" : "") +
+      "</span>";
+  }).join("");
+}
+
+// ===== 背词视图 =====
+function renderPlay(d) {
+  const queue = buildQueue(d);
+  const allDone = d.totalLearned >= TOTAL;
+
+  if (!queue.length) {
+    return '<div style="padding:3.5rem 0;text-align:center">' +
+      '<p style="font-size:2.25rem;font-weight:700;margin:0">' + (allDone ? "570 词，全部学完。" : "今天完成了。") + "</p>" +
+      '<p class="dim" style="margin:1rem auto 0;max-width:20rem;line-height:1.7">' +
+        (allDone ? "接下来只有复习。到期词会自己回来找你。"
+          : "今天新学 " + d.todayNew + " 词，目标 " + d.dailyLimit + " 词。") +
+      "</p></div>";
+  }
+
+  const current = queue[0];
+  if (S.learnWord !== current.word) { S.learnWord = current.word; S.flipped = false; }
+  const cp = DB.progress[current.word] || null;
+  const intervals = nextIntervals(cp ? cp.intervalDays : null);
+  const gradeBtns = GRADE_UI.map((gu) =>
+    '<button type="button" class="grade-btn" data-act="grade" data-grade="' + gu.grade + '" aria-label="' + gu.label + "，下次复习：" + intervals[gu.grade] + '">' +
+      '<span class="g-label" style="color:' + gu.color + '">' + gu.label + "</span>" +
+      '<span class="g-int">' + intervals[gu.grade] + "</span>" +
+    "</button>"
+  ).join("");
+  return "<div>" +
+    '<div class="small dim" style="display:flex;justify-content:space-between;padding-top:0.75rem">' +
+      "<span>今日新词 " + d.todayNew + " / " + d.dailyLimit + "</span>" +
+      "<span>待学待复习 " + queue.length + "</span>" +
+    "</div>" +
+    '<div class="card-scene"><div class="card-shadow-anim" aria-hidden="true"></div>' +
+      '<div class="card-enter" data-word="' + esc(current.word) + '">' +
+        '<div class="card-flip' + (S.flipped ? " is-flipped" : "") + '">' +
+          '<button type="button" class="card-face" data-act="flip" aria-label="词卡：' + esc(current.word) + "，点按翻开看释义\">" +
+            '<span class="card-top"><span>SUBLIST ' + current.sublist + "</span><span>" + LEVEL_NAMES[cp ? cp.level : 0] + "</span></span>" +
+            '<span class="card-word">' + esc(current.word) + "</span>" +
+            '<span class="card-hint">先回忆中文意思，再点开</span>' +
+          "</button>" +
+          '<div class="card-face card-back" aria-hidden="' + (S.flipped ? "false" : "true") + '">' +
+            '<span class="card-back-word">' + esc(current.word) + "</span>" +
+            '<span class="card-gloss">' + esc(current.gloss) + "</span>" +
+            '<span class="card-hint">刚才想对了吗？下面打分。</span>' +
+          "</div>" +
+        "</div>" +
+      "</div>" +
+    "</div>" +
+    (S.flipped ? '<div class="grades">' + gradeBtns + "</div>" : "") +
+    "</div>";
+}
+
+function afterRenderLearn(d) {
+  const queue = buildQueue(d);
+  if (queue.length !== 0) return;
+  const allDone = d.totalLearned >= TOTAL;
+  const key = allDone ? "all" : "day-" + d.todayNew;
+  if (S.celebrated === key) return;
+  S.celebrated = key;
+  if (allDone) audio.gongWin();
+  else audio.win();
+}
+
+// ===== 抽小丑牌层 =====
+function renderDrawSheet() {
+  let inner = "";
+  if (S.drawResult) {
+    const ed = EDITION_UI[S.drawResult.edition] || EDITION_UI.normal;
+    const def = JOKER_DEFS[S.drawResult.id];
+    inner =
+      '<div style="padding:1.5rem 0;text-align:center">' +
+        '<p style="font-size:1.5rem;font-weight:700;margin:0">' + esc(def.name) + "</p>" +
+        '<p style="margin-top:0.5rem;font-weight:600;color:' + ed.color + '">' + ed.label + "版</p>" +
+        '<p class="small dim" style="margin-top:0.5rem">' + esc(def.desc) +
+          (S.drawResult.edition !== "normal" && (S.drawResult.id === "joker_mult" || S.drawResult.id === "joker_chips")
+            ? " ×" + (EDITION_MULT[S.drawResult.edition] || 1) : "") + "</p>" +
+        '<button type="button" class="btn-accent btn-accent-sm" data-act="close-draw" style="margin-top:1.5rem">收下</button>' +
+      "</div>";
+  } else {
+    inner =
+      '<p class="small dim" style="margin-top:0.25rem">三选一。版本随机：普通 / 闪箔 / 全息 / 镭射，越稀有越强。</p>' +
+      '<div style="padding-bottom:1rem">' +
+      S.drawOptions.map((id) =>
+        '<button type="button" class="draw-item" data-act="pick-draw" data-id="' + id + '" aria-label="选择' + esc(JOKER_DEFS[id].name) + "：" + esc(JOKER_DEFS[id].desc) + '">' +
+          "<span><span style=\"display:block;font-size:1rem;font-weight:700\">" + esc(JOKER_DEFS[id].name) + "</span>" +
+          '<span class="small dim" style="display:block;margin-top:0.125rem">' + esc(JOKER_DEFS[id].desc) + "</span></span>" +
+          '<span class="small gold" style="font-weight:600">永久</span>' +
+        "</button>"
+      ).join("") +
+      "</div>";
+  }
+  return '<div class="sheet-root" role="dialog" aria-modal="true" aria-label="抽一张小丑牌">' +
+    '<div class="sheet-bg fade-in" data-act="close-draw"></div>' +
+    '<div class="sheet sheet-in"><div class="col" style="padding:0">' +
+      '<h2 style="font-size:1.125rem;font-weight:700;margin:0">抽一张小丑牌</h2>' + inner +
+    "</div></div></div>";
+}
+
+// ===== 商店层 =====
+function shopItemState(item) {
+  const g = DB.game;
+  if (item.id === "planet_en2zh" && g.planetEn2zh >= 3) return { disabled: true, note: "满级" };
+  if (item.id === "planet_zh2en" && g.planetZh2en >= 3) return { disabled: true, note: "满级" };
+  if (item.id === "tarot_wheel" && g.targetDownNext) return { disabled: true, note: "待生效" };
+  return { disabled: false, note: null };
+}
+function renderShopSheet() {
+  const g = DB.game;
+  const kinds = ["小丑牌", "塔罗牌", "星球牌"];
+  const sections = kinds.map((kind) =>
+    '<div style="margin-top:1.25rem"><p class="kicker" style="margin:0">' + kind + "</p>" +
+    SHOP_ITEMS.filter((i) => i.kind === kind).map((item) => {
+      const st = shopItemState(item);
+      const level = item.id === "planet_en2zh" ? g.planetEn2zh : item.id === "planet_zh2en" ? g.planetZh2en : null;
+      const afford = g.coins >= item.price;
+      return '<div class="shop-item"><div>' +
+        '<p style="font-weight:700;margin:0">' + esc(item.name) +
+          (level !== null && level > 0 ? '<span class="small chips-c" style="margin-left:0.5rem">Lv.' + level + "</span>" : "") + "</p>" +
+        '<p class="small dim" style="margin-top:0.125rem">' + esc(item.desc) + "</p></div>" +
+        '<button type="button" class="buy-btn tabnum" data-act="buy" data-id="' + item.id + '" aria-label="购买' + esc(item.name) + "，" + item.price + '金币"' +
+          (st.disabled ? " disabled" : "") + ' style="color:' + (afford && !st.disabled ? "var(--gold)" : "var(--dim)") + '">' +
+          (st.note || "$" + item.price) + "</button></div>";
+    }).join("") +
+    "</div>"
+  ).join("");
+  return '<div class="sheet-root" role="dialog" aria-modal="true" aria-label="商店">' +
+    '<div class="sheet-bg fade-in" data-act="close-shop"></div>' +
+    '<div class="sheet sheet-in"><div class="col" style="padding:0 0 1rem">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between">' +
+        '<h2 style="font-size:1.125rem;font-weight:700;margin:0">商店</h2>' +
+        '<div style="display:flex;align-items:center;gap:1rem">' +
+          '<span class="tabnum" style="font-size:1.125rem;font-weight:700;color:var(--gold)">$' + g.coins + "</span>" +
+          '<button type="button" data-act="close-shop" aria-label="关闭商店" style="border:1px solid var(--border);border-radius:9999px;padding:0.375rem 1rem;font-size:0.875rem">完成</button>' +
+        "</div></div>" +
+      '<p class="xs dim" style="margin-top:0.25rem">金币留着也生息：过关结算时，每持有 $5 得 $1 利息（每轮最多 $5）。</p>' +
+      (g.jokers.length
+        ? '<div style="margin-top:1rem"><p class="kicker" style="margin:0">我的小丑牌</p><div style="margin-top:0.5rem;display:flex;flex-wrap:wrap;gap:0.5rem">' + jokerPills(true) + "</div></div>"
+        : "") +
+      (S.shopMsg ? '<p class="small gold" role="status" style="margin-top:0.75rem">' + esc(S.shopMsg) + "</p>" : "") +
+      sections +
+    "</div></div></div>";
+}
+
+// ===== 测验视图 =====
+function buildQuestion(word, mode) {
+  const sameSub = WORDS.filter((w) => w.sublist === word.sublist && w.word !== word.word && w.gloss !== word.gloss);
+  const rest = WORDS.filter((w) => w.word !== word.word && w.gloss !== word.gloss);
+  const shuffled = sameSub.slice().sort(() => Math.random() - 0.5);
+  const fill = rest.slice().sort(() => Math.random() - 0.5);
+  const distractors = [];
+  for (const c of shuffled.concat(fill)) {
+    if (distractors.length >= 3) break;
+    if (!distractors.some((x) => (mode === "en2zh" ? x.gloss === c.gloss : x.word === c.word))) distractors.push(c);
+  }
+  const options = distractors.concat([word]).sort(() => Math.random() - 0.5);
+  return { word, options, mode, picked: null };
+}
+function makeQuestion(pool, mode) {
+  const word = pool[Math.floor(Math.random() * pool.length)];
+  return buildQuestion(word, mode);
+}
+function quizPool() {
+  const learned = WORDS.filter((w) => DB.progress[w.word]);
+  return learned.length >= 8 ? learned : WORDS;
+}
+function renderQuiz(d) {
+  const g = DB.game;
+  const fx = jokerEffects(g.jokers);
+  const handSize = 5 + fx.extraCards;
+  const target = blindTarget(g.round, g.targetDownNext);
+  const learnedCount = d.totalLearned;
+
+  if (!S.started) {
+    return '<div style="padding:3.5rem 0;text-align:center">' +
+      '<p style="font-size:3rem;font-weight:700;line-height:1.15;letter-spacing:-0.02em;margin:0">2 天，570 词。</p>' +
+      '<button type="button" class="btn-accent" data-act="start" style="margin-top:2.25rem">开始</button>' +
+      "</div>";
+  }
+
+  if (Q.phase === "ready") {
+    const fxBits = [];
+    if (fx.bonusMult > 0) fxBits.push("倍率 +" + fx.bonusMult);
+    if (fx.bonusChips > 0) fxBits.push("筹码 +" + fx.bonusChips + "/题");
+    if (fx.extraCards > 0) fxBits.push("每手 " + handSize + " 题");
+    if (fx.guard) fxBits.push("答错不断连对");
+    if (g.planetEn2zh > 0) fxBits.push("英→中得分 ×" + (1 + 0.5 * g.planetEn2zh).toFixed(1));
+    if (g.planetZh2en > 0) fxBits.push("中→英得分 ×" + (1 + 0.5 * g.planetZh2en).toFixed(1));
+    return '<div class="fade-in" style="padding:1.5rem 0">' +
+      '<p class="kicker" style="margin:0">ROUND ' + g.round + " · 盲注</p>" +
+      '<p class="big-target tabnum" style="margin:0.25rem 0 0">' + target + '<span style="font-size:1.125rem;font-weight:600;color:var(--dim);margin-left:0.5rem">分</span></p>' +
+      (g.targetDownNext ? '<p class="small gold" style="margin-top:0.25rem">命运之轮生效：本轮目标 −30%</p>' : "") +
+      '<div style="display:flex;gap:0.5rem;margin-top:1.25rem" role="group" aria-label="测验方向">' +
+        '<button type="button" class="mode-btn' + (Q.mode === "en2zh" ? " on" : "") + '" data-act="quiz-mode" data-mode="en2zh" aria-label="英译中模式">英 → 中</button>' +
+        '<button type="button" class="mode-btn' + (Q.mode === "zh2en" ? " on" : "") + '" data-act="quiz-mode" data-mode="zh2en" aria-label="中译英模式">中 → 英</button>' +
+      "</div>" +
+      (g.jokers.length ? '<div style="margin-top:1.25rem;display:flex;flex-wrap:wrap;gap:0.5rem" aria-label="我的小丑牌">' + jokerPills(false) + "</div>" : "") +
+      (fxBits.length ? '<p class="xs dim" style="margin-top:0.75rem">生效中：' + fxBits.join(" · ") + "</p>" : "") +
+      '<button type="button" class="btn-accent btn-block" data-act="start-hand" style="margin-top:2rem">开始这一手 · ' + handSize + " 题</button>" +
+      '<div style="margin-top:1rem;display:flex;align-items:center;justify-content:center;gap:2rem" class="small">' +
+        '<button type="button" data-act="open-shop" aria-label="打开商店" style="padding:0.5rem 0;font-weight:600" class="gold">商店 · $' + g.coins + "</button>" +
+        '<button type="button" data-act="skip" aria-label="跳过本轮，得4金币" class="dim" style="padding:0.5rem 0">跳过本轮 · +$4</button>' +
+      "</div>" +
+      (learnedCount < 8 ? '<p class="xs dim" style="margin-top:1.25rem;text-align:center">还没学够词，题库先用全部 570 词。</p>' : "") +
+      "</div>";
+  }
+
+  if (Q.phase === "playing") {
+    const q = Q.q;
+    if (!q) return "";
+    const planetLevel = Q.mode === "en2zh" ? g.planetEn2zh : g.planetZh2en;
+    const planetMult = 1 + 0.5 * planetLevel;
+    const currentMult = 1 + Math.min(Q.combo, 10) + fx.bonusMult;
+    const opts = q.options.map((opt) => {
+      const label = Q.mode === "en2zh" ? opt.gloss : opt.word;
+      const picked = q.picked === opt.word;
+      const isAnswer = opt.word === q.word.word;
+      let cls = "quiz-opt";
+      if (q.picked && isAnswer) cls += " right";
+      else if (q.picked && picked && !isAnswer) cls += " wrong";
+      else if (q.picked) cls += " faded";
+      return '<button type="button" class="' + cls + '" data-act="quiz-answer" data-word="' + esc(opt.word) + '" aria-label="选项：' + esc(label) + '"' + (q.picked ? " disabled" : "") + ">" +
+        esc(label) +
+        (q.picked && isAnswer ? '<span style="float:right">✓</span>' : "") +
+        (q.picked && picked && !isAnswer ? '<span style="float:right">✗</span>' : "") +
+        "</button>";
+    }).join("");
+    return "<div>" +
+      '<div class="small dim" style="display:flex;justify-content:space-between;padding-top:0.75rem">' +
+        "<span>Round " + g.round + " · 盲注 " + Q.handTarget + "</span>" +
+        "<span>第 " + (Q.idx + 1) + " / " + Q.hand.length + " 题</span>" +
+      "</div>" +
+      '<div style="margin-top:0.5rem;display:flex;align-items:flex-end;justify-content:space-between">' +
+        '<div style="position:relative">' +
+          '<span class="score-pop tabnum" id="quiz-score-num" style="font-size:3rem;font-weight:700;letter-spacing:-0.02em;line-height:1" aria-label="本手得分 ' + Q.score + '">' + Q.score + "</span>" +
+          (Q.lastGain ? '<span class="score-pop tabnum gold" style="position:absolute;top:-1.25rem;left:100%;margin-left:0.5rem;font-size:1.25rem;font-weight:700">+' + Q.lastGain.gain + "</span>" : "") +
+          '<div class="small" style="margin-top:0.25rem">' +
+            (Q.score >= Q.handTarget
+              ? '<span class="gold">已过盲注</span>'
+              : '<span class="dim">还差 ' + (Q.handTarget - Q.score) + " 分过盲注</span>") +
+          "</div>" +
+        "</div>" +
+        '<div style="text-align:right">' +
+          '<div class="tabnum" style="font-size:1.875rem;font-weight:700;line-height:1;color:var(--mult)">×' + currentMult + "</div>" +
+          '<div class="xs dim" style="margin-top:0.25rem">连对 ' + Q.combo + (Q.best > 0 ? " · 最高 " + Q.best : "") + "</div>" +
+        "</div>" +
+      "</div>" +
+      (planetLevel > 0 ? '<p class="xs chips-c" style="margin:0.5rem 0 0">星球牌生效：本题型得分 ×' + planetMult.toFixed(1) + "（Lv." + planetLevel + "）</p>" : "") +
+      '<div class="quiz-card">' +
+        (Q.mode === "en2zh"
+          ? '<p style="font-size:2.25rem;font-weight:700;letter-spacing:-0.02em;margin:0;overflow-wrap:break-word">' + esc(q.word.word) + '</p><p class="small" style="margin-top:0.75rem;color:rgba(0,0,0,0.45)">选出正确的中文意思</p>'
+          : '<p style="font-size:2.25rem;font-weight:600;margin:0;overflow-wrap:break-word">' + esc(q.word.gloss) + '</p><p class="small" style="margin-top:0.75rem;color:rgba(0,0,0,0.45)">选出对应的英文词</p>') +
+      "</div>" +
+      '<div style="margin-top:0.5rem">' + opts + "</div>" +
+      "</div>";
+  }
+
+  // settled
+  const si = Q.settleInfo;
+  const passed = si && si.passed;
+  return '<div class="fade-in' + (si && !si.passed ? " shake" : "") + '" style="padding:2.5rem 0;text-align:center">' +
+    '<p class="kicker" style="margin:0">ROUND ' + (passed ? DB.game.round - 1 : DB.game.round) + " · " + (passed ? "过关" : "未达标") + "</p>" +
+    '<p class="tabnum" style="font-size:3.75rem;font-weight:700;letter-spacing:-0.02em;margin:0.75rem 0 0;line-height:1.1">' + Q.score + "</p>" +
+    '<p class="dim" style="margin-top:0.5rem">盲注 ' + Q.handTarget + " 分 · 本手最高连对 " + Q.best + "</p>" +
+    (passed
+      ? '<div style="margin-top:1.25rem">' +
+          '<p style="margin:0">过关奖励 <span class="gold tabnum" style="font-weight:700">+$' + si.reward + "</span></p>" +
+          (si.interest > 0 ? '<p style="margin:0.25rem 0 0">利息 <span class="gold tabnum" style="font-weight:700">+$' + si.interest + '</span><span class="small dim" style="margin-left:0.5rem">每持有 $5 生 $1</span></p>' : "") +
+          '<p class="small dim" style="margin-top:0.25rem">余额 $' + DB.game.coins + "</p>" +
+        "</div>"
+      : '<p class="dim" style="margin-top:1.25rem">差 ' + Math.max(0, Q.handTarget - Q.score) + " 分。</p>") +
+    (S.pendingDraw && !S.drawUsed
+      ? '<div><button type="button" class="btn-gold-outline" data-act="open-draw" aria-label="抽一张小丑牌" style="margin-top:1.75rem">抽一张小丑牌</button></div>'
+      : "") +
+    (S.drawUsed && S.drawResult
+      ? '<p class="small" style="margin-top:1.75rem">已获得 ' + esc(JOKER_DEFS[S.drawResult.id].name) +
+        ' <span style="color:' + (EDITION_UI[S.drawResult.edition] || EDITION_UI.normal).color + '">· ' + (EDITION_UI[S.drawResult.edition] || EDITION_UI.normal).label + "</span></p>"
+      : "") +
+    '<div style="margin-top:2rem;display:flex;align-items:center;justify-content:center;gap:0.75rem">' +
+      '<button type="button" class="btn-accent btn-accent-sm" data-act="settle-next">' + (passed ? "下一轮" : "重打本轮") + "</button>" +
+      '<button type="button" class="btn-surface" data-act="open-shop" aria-label="打开商店">商店</button>' +
+    "</div>" +
+    "</div>";
+}
+
+// ===== 错词测验视图（纯复习：无盲注 / 筹码 / 倍率 / 金币 / 商店）=====
+function wrongPool() {
+  const list = Array.isArray(DB.wrongWords) ? DB.wrongWords : [];
+  return WORDS.filter((w) => list.indexOf(w.word) !== -1);
+}
+function renderWrong(d) {
+  const list = Array.isArray(DB.wrongWords) ? DB.wrongWords : [];
+  const pool = wrongPool();
+  if (!pool.length && !(W.q && W.q.picked)) {
+    W.q = null;
+    return '<div style="padding:3.5rem 0;text-align:center">' +
+      '<p style="font-size:1.25rem;font-weight:600;margin:0">错词本是空的</p>' +
+      "</div>";
+  }
+  if (!W.q) {
+    const w = pool[Math.floor(Math.random() * pool.length)];
+    W.q = buildQuestion(w, W.mode);
+  }
+  const q = W.q;
+  const opts = q.options.map((opt) => {
+    const label = W.mode === "en2zh" ? opt.gloss : opt.word;
+    const picked = q.picked === opt.word;
+    const isAnswer = opt.word === q.word.word;
+    let cls = "quiz-opt";
+    if (q.picked && isAnswer) cls += " right";
+    else if (q.picked && picked && !isAnswer) cls += " wrong";
+    else if (q.picked) cls += " faded";
+    return '<button type="button" class="' + cls + '" data-act="wrong-answer" data-word="' + esc(opt.word) + '" aria-label="选项：' + esc(label) + '"' + (q.picked ? " disabled" : "") + ">" +
+      esc(label) +
+      (q.picked && isAnswer ? '<span style="float:right">✓</span>' : "") +
+      (q.picked && picked && !isAnswer ? '<span style="float:right">✗</span>' : "") +
+      "</button>";
+  }).join("");
+  return "<div>" +
+    '<div class="small dim" style="display:flex;justify-content:space-between;padding-top:0.75rem">' +
+      "<span>错词本</span>" +
+      "<span>还剩 " + list.length + " 个</span>" +
+    "</div>" +
+    '<div style="display:flex;gap:0.5rem;margin-top:1rem" role="group" aria-label="错词测验方向">' +
+      '<button type="button" class="mode-btn' + (W.mode === "en2zh" ? " on" : "") + '" data-act="wrong-mode" data-mode="en2zh" aria-label="英译中模式">英 → 中</button>' +
+      '<button type="button" class="mode-btn' + (W.mode === "zh2en" ? " on" : "") + '" data-act="wrong-mode" data-mode="zh2en" aria-label="中译英模式">中 → 英</button>' +
+    "</div>" +
+    '<div class="quiz-card">' +
+      (W.mode === "en2zh"
+        ? '<p style="font-size:2.25rem;font-weight:700;letter-spacing:-0.02em;margin:0;overflow-wrap:break-word">' + esc(q.word.word) + '</p><p class="small" style="margin-top:0.75rem;color:rgba(0,0,0,0.45)">选出正确的中文意思</p>'
+        : '<p style="font-size:2.25rem;font-weight:600;margin:0;overflow-wrap:break-word">' + esc(q.word.gloss) + '</p><p class="small" style="margin-top:0.75rem;color:rgba(0,0,0,0.45)">选出对应的英文词</p>') +
+    "</div>" +
+    '<div style="margin-top:0.5rem">' + opts + "</div>" +
+    "</div>";
+}
+function answerWrong(word) {
+  if (!W.q || W.q.picked) return;
+  const correct = word === W.q.word.word;
+  const answeredWord = W.q.word.word;
+  W.q = { word: W.q.word, options: W.q.options, mode: W.q.mode, picked: word };
+  if (correct) {
+    audio.coin();
+    DB.wrongWords = (Array.isArray(DB.wrongWords) ? DB.wrongWords : []).filter((w) => w !== W.q.word.word);
+    save();
+  } else {
+    audio.negative();
+  }
+  render();
+  // 选项瞬间变色后直接跳下一题，不停留、无反馈页、无需点按
+  setTimeout(() => {
+    if (S.view !== "wrong" || !W.q || !W.q.picked || W.q.word.word !== answeredWord) return;
+    nextWrong();
+  }, 300);
+}
+function nextWrong() {
+  const pool = wrongPool();
+  if (!pool.length) { W.q = null; render(); return; }
+  let candidates = pool;
+  if (W.q && pool.length > 1) candidates = pool.filter((w) => w.word !== W.q.word.word);
+  const w = candidates[Math.floor(Math.random() * candidates.length)];
+  W.q = buildQuestion(w, W.mode);
+  render();
+}
+
+// ===== 进度视图 =====
+function pct(correct, total) {
+  if (total === 0) return "—";
+  return Math.round((correct / total) * 100) + "%";
+}
+function renderProgress(d) {
+  const now = Date.now();
+  const days = [];
+  let maxCount = 1;
+  for (let i = 34; i >= 0; i--) {
+    const key = dayKeyOf(now - i * 86400000);
+    const count = d.cal[key] || 0;
+    if (count > maxCount) maxCount = count;
+    days.push({ key, count, label: key.slice(5) });
+  }
+  const studiedDays = Object.keys(d.cal).filter((k) => d.cal[k] > 0).length;
+  let mastered = 0;
+  for (const w in DB.progress) if (DB.progress[w].level >= 3) mastered++;
+  const ret = d.ret;
+
+  const calCells = days.map((dd) =>
+    '<div class="cal-cell" title="' + dd.key + "：" + dd.count + ' 次" style="background:' +
+      (dd.count === 0 ? "rgba(246,241,229,0.07)" : "rgba(239,62,74," + (0.3 + (dd.count / maxCount) * 0.7).toFixed(2) + ")") +
+      ";color:" + (dd.count === 0 ? "var(--dim)" : "#fff") +
+      (dd.key === d.today ? ";outline:2px solid var(--text)" : "") + '">' + dd.label.slice(3) + "</div>"
+  ).join("");
+
+  return '<div style="padding-top:0.25rem">' +
+    '<section class="blk" aria-label="总进度">' +
+      '<div class="sec-head"><h2 class="sec-title">总进度</h2><span class="small dim">已学 ' + d.totalLearned + "/" + TOTAL + " · 精通 " + mastered + "</span></div>" +
+      '<div class="bar" style="margin-top:0.5rem"><div style="width:' + (d.totalLearned / TOTAL) * 100 + '%;background:var(--accent)"></div></div>' +
+      '<p class="small dim" style="margin-top:0.5rem">今日新学 ' + d.todayNew + "/" + d.dailyLimit + " · 今日共答 " + d.todayTotal + " 次</p>" +
+      (d.todayNew < DAILY_GOAL
+        ? '<button type="button" data-act="add-extra" aria-label="今天多学50个，仅今天有效" style="margin-top:0.75rem;border:1px solid var(--border);background:var(--surface);border-radius:9999px;padding:0.5rem 1.25rem;font-size:0.875rem">今天多学 50 个</button>'
+        : "") +
+    "</section>" +
+    '<section class="blk" aria-label="真实保持率"><h2 class="sec-title">真实保持率</h2>' +
+      '<div class="stat-grid" style="margin-top:0.75rem">' +
+        '<div class="stat-cell"><div style="font-size:1.5rem;font-weight:700" class="tabnum">' + pct(ret.correct, ret.total) + '</div><div class="xs dim" style="margin-top:0.25rem">总答对率 · ' + ret.total + " 次</div></div>" +
+        '<div class="stat-cell"><div style="font-size:1.5rem;font-weight:700" class="tabnum">' + pct(ret.newCorrect, ret.newTotal) + '</div><div class="xs dim" style="margin-top:0.25rem">新词首次 · ' + ret.newTotal + " 次</div></div>" +
+        '<div class="stat-cell"><div style="font-size:1.5rem;font-weight:700" class="tabnum">' + pct(ret.reviewCorrect, ret.reviewTotal) + '</div><div class="xs dim" style="margin-top:0.25rem">复习 · ' + ret.reviewTotal + " 次</div></div>" +
+      "</div>" +
+    "</section>" +
+    '<section class="blk" aria-label="学习日历">' +
+      '<div class="sec-head"><h2 class="sec-title">学习日历</h2><span class="small dim">共学了 ' + studiedDays + " 天</span></div>" +
+      '<div class="cal-grid" role="img" aria-label="最近35天学习记录，共学了' + studiedDays + '天" style="margin-top:0.75rem">' + calCells + "</div>" +
+    "</section>" +
+    '<section class="blk" aria-label="重置" style="border-top:1px solid var(--border);padding-top:1rem">' +
+      (S.confirmReset
+        ? '<div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap"><span class="small">确定清空全部进度（包括金币和小丑牌）重新开始？</span>' +
+          '<button type="button" data-act="reset-confirm" aria-label="确认重置进度" style="background:var(--accent);color:#fff;font-weight:700;border-radius:9999px;padding:0.5rem 1rem;font-size:0.875rem">确认清空</button>' +
+          '<button type="button" data-act="reset-cancel" aria-label="取消重置" style="border:1px solid var(--border);border-radius:9999px;padding:0.5rem 1rem;font-size:0.875rem">取消</button></div>'
+        : '<button type="button" data-act="reset-ask" aria-label="重置全部进度" class="small dim" style="text-decoration:underline;padding:0.5rem 0">重置全部进度</button>') +
+    "</section></div>";
+}
+
+// ===== 背词动作：纯学习，只有翻卡与四档打分 =====
+function doGrade(grade) {
+  const queue = buildQueue(derived());
+  const w = queue[0];
+  if (!w || S.learnWord !== w.word) return;
+  const key = w.word + ":" + (DB.progress[w.word] ? DB.progress[w.word].reps : 0);
+  if (S.gradedKey === key) return;
+  S.gradedKey = key;
+  if (grade === "again") audio.negative();
+  else audio.chips(false);
+  gradeWord(w, grade);
+  S.flipped = false;
+  render();
+}
+
+// ===== 测验动作：小丑牌奖励机制全在这里 =====
+function triggerTarot() {
+  const learned = WORDS.filter((w) => DB.progress[w.word]);
+  const pool = learned.length ? learned : WORDS;
+  const w = pool[Math.floor(Math.random() * pool.length)];
+  audio.tarot();
+  const key = Date.now();
+  S.toast = { text: "塔罗回顾 · " + w.word + " = " + w.gloss, key };
+  setTimeout(() => {
+    if (S.toast && S.toast.key === key) { S.toast = null; render(); }
+  }, 3600);
+}
+function startQuizHand() {
+  const fx = jokerEffects(DB.game.jokers);
+  const handSize = 5 + fx.extraCards;
+  const pool = quizPool().slice().sort(() => Math.random() - 0.5);
+  const picked = [];
+  for (const w of pool) {
+    if (picked.length >= handSize) break;
+    if (!picked.some((x) => x.word === w.word)) picked.push(w);
+  }
+  if (!picked.length) return;
+  Q.hand = picked.map((w) => buildQuestion(w, Q.mode));
+  Q.idx = 0;
+  Q.q = Q.hand[0];
+  Q.handTarget = blindTarget(DB.game.round, DB.game.targetDownNext);
+  Q.score = 0; displayed.quiz = 0;
+  Q.combo = 0; Q.best = 0; Q.lastGain = null; Q.settleInfo = null;
+  S.pendingDraw = false; S.drawUsed = false; S.drawResult = null;
+  Q.phase = "playing";
+  audio.cardFan();
+  render();
+}
+function finishQuizHand() {
+  const passed = Q.score >= Q.handTarget;
+  Q.phase = "settled";
+  if (passed || Q.best >= 5) S.pendingDraw = true;
+  if (passed) {
+    const res = settleRound(true, Q.score);
+    Q.settleInfo = { passed: true, reward: res.reward, interest: res.interest };
+    audio.coin();
+  } else {
+    audio.cancel();
+    Q.settleInfo = { passed: false, reward: 0, interest: 0 };
+  }
+}
+function answerQuiz(word) {
+  if (!Q.q || Q.q.picked) return;
+  const correct = word === Q.q.word.word;
+  const fx = jokerEffects(DB.game.jokers);
+  Q.q = { word: Q.q.word, options: Q.q.options, mode: Q.q.mode, picked: word };
+  Q.answered += 1;
+  if (correct) {
+    const planetLevel = Q.mode === "en2zh" ? DB.game.planetEn2zh : DB.game.planetZh2en;
+    const planetMult = 1 + 0.5 * planetLevel;
+    const currentMult = 1 + Math.min(Q.combo, 10) + fx.bonusMult;
+    const gain = Math.round((60 + fx.bonusChips) * currentMult * planetMult);
+    Q.score += gain;
+    Q.lastGain = { gain, key: Q.idx };
+    Q.combo += 1;
+    Q.best = Math.max(Q.best, Q.combo);
+    if (Q.combo === 5) S.pendingDraw = true;
+    if (Q.combo === 10) audio.goldSeal();
+    else if (Q.combo === 5) audio.multhit2();
+    else if (Q.combo === 3) audio.multhit1();
+    else audio.coin();
+  } else {
+    if (Q.combo >= 5 && !fx.guard) setTimeout(() => audio.explosion(), 250);
+    audio.negative();
+    if (!fx.guard) Q.combo = 0;
+    Q.lastGain = null;
+  }
+  recordQuiz(Q.q.word, correct);
+  Q.tarotCount += 1;
+  if (Q.tarotCount >= Q.tarotThreshold) {
+    Q.tarotCount = 0;
+    Q.tarotThreshold = 20 + Math.floor(Math.random() * 11);
+    triggerTarot();
+  }
+  render();
+  // 选项瞬间变色后直接跳下一题（末题直接结算），不停留、无反馈页、无需点按
+  const answeredIdx = Q.idx;
+  setTimeout(() => {
+    if (S.view !== "quiz" || Q.phase !== "playing" || Q.idx !== answeredIdx || !Q.q || !Q.q.picked) return;
+    nextQuiz();
+  }, 300);
+}
+function nextQuiz() {
+  // 换题静默切换：不播任何切换音效
+  if (Q.idx + 1 >= Q.hand.length) { finishQuizHand(); render(); return; }
+  Q.idx += 1;
+  Q.q = Q.hand[Q.idx];
+  Q.lastGain = null;
+  render();
+}
+
+// ===== 事件委托 =====
+document.addEventListener("click", (ev) => {
+  const el = ev.target.closest("[data-act]");
+  if (!el) return;
+  const act = el.getAttribute("data-act");
+  switch (act) {
+    case "toggle-bgm": {
+      DB.bgmOn = !DB.bgmOn;
+      save();
+      audio.applyVolume();
+      if (DB.bgmOn && !S.started) { audio.startBgm(); S.started = true; }
+      render();
+      break;
+    }
+    case "toggle-sfx": {
+      DB.sfxOn = !DB.sfxOn;
+      save();
+      if (DB.sfxOn) audio.button();
+      render();
+      break;
+    }
+    case "nav": {
+      const v = el.getAttribute("data-view");
+      if (v && v !== S.view) { S.view = v; render(); }
+      break;
+    }
+    case "start": {
+      audio.startBgm();
+      S.started = true;
+      audio.cardFan();
+      render();
+      break;
+    }
+    case "start-hand": startQuizHand(); break;
+    case "flip": {
+      if (!S.started) { S.started = true; audio.startBgm(); }
+      if (!S.flipped) { audio.card(); S.flipped = true; render(); }
+      break;
+    }
+    case "grade": doGrade(el.getAttribute("data-grade")); break;
+    case "skip": {
+      skipRound();
+      audio.coin();
+      render();
+      break;
+    }
+    case "settle-next": {
+      audio.button();
+      Q.phase = "ready";
+      render();
+      break;
+    }
+    case "open-shop": {
+      audio.button();
+      S.shopMsg = null;
+      S.shopOpen = true;
+      render();
+      break;
+    }
+    case "close-shop": {
+      audio.button();
+      S.shopOpen = false;
+      render();
+      break;
+    }
+    case "buy": {
+      const id = el.getAttribute("data-id");
+      const item = SHOP_ITEMS.find((i) => i.id === id);
+      const res = buyItem(id);
+      if (!res.ok) {
+        audio.cancel();
+        S.shopMsg = res.reason || "买不了，再试一次。";
+      } else {
+        if (res.edition === "foil") audio.foil();
+        else if (res.edition === "holo") audio.holo();
+        else if (res.edition === "polychrome") audio.polychrome();
+        else if (item && item.kind === "星球牌") audio.holo();
+        else audio.tarot();
+        S.shopMsg = res.edition && res.edition !== "normal"
+          ? "买到了" + (item ? item.name : "小丑牌") + " · " + (EDITION_UI[res.edition] || EDITION_UI.normal).label + "版！"
+          : "已购买：" + (item ? item.name : "");
+      }
+      render();
+      break;
+    }
+    case "open-draw": {
+      audio.tarot();
+      S.drawResult = null;
+      S.drawOptions = JOKER_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+      S.drawOpen = true;
+      render();
+      break;
+    }
+    case "pick-draw": {
+      const id = el.getAttribute("data-id");
+      const edition = claimJoker(id);
+      if (edition === "foil") audio.foil();
+      else if (edition === "holo") audio.holo();
+      else if (edition === "polychrome") audio.polychrome();
+      else audio.tarot();
+      S.drawResult = { id, edition };
+      S.drawUsed = true;
+      render();
+      break;
+    }
+    case "close-draw": {
+      if (S.drawResult) audio.button();
+      S.drawOpen = false;
+      render();
+      break;
+    }
+    case "quiz-mode": {
+      const m = el.getAttribute("data-mode");
+      if (m && m !== Q.mode) {
+        audio.button();
+        Q.mode = m;
+        Q.q = null;
+        render();
+      }
+      break;
+    }
+    case "quiz-answer": {
+      answerQuiz(el.getAttribute("data-word"));
+      break;
+    }
+    case "wrong-mode": {
+      const wm = el.getAttribute("data-mode");
+      if (wm && wm !== W.mode) { W.mode = wm; W.q = null; render(); }
+      break;
+    }
+    case "wrong-answer": {
+      answerWrong(el.getAttribute("data-word"));
+      break;
+    }
+    case "add-extra": {
+      addExtraToday(50);
+      audio.chips(true);
+      render();
+      break;
+    }
+    case "reset-ask": {
+      audio.cancel();
+      S.confirmReset = true;
+      render();
+      break;
+    }
+    case "reset-cancel": {
+      S.confirmReset = false;
+      render();
+      break;
+    }
+    case "reset-confirm": {
+      resetAll();
+      audio.cancel();
+      render();
+      break;
+    }
+  }
+});
+
+render();
+
+    </script>
+  </body>
+</html>
