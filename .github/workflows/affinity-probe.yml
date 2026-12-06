@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+
       - name: host info
         run: |
           uname -a
@@ -35,6 +37,11 @@ jobs:
           echo -n "taskset 0-3 : "; taskset -c 0-3 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
           echo -n "taskset 0,1 : "; taskset -c 0,1 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
           echo -n "taskset 0   : "; taskset -c 0   ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo "--- 实际可用 CPU 数 ---"
+          echo -n "nproc(all)="; nproc
+          echo -n "nproc(0-3)="; taskset -c 0-3 nproc
+          echo -n "nproc(0,1)="; taskset -c 0,1 nproc
+          echo -n "nproc(0)=";   taskset -c 0 nproc
 
       - name: apply patch
         run: |
@@ -56,3 +63,8 @@ jobs:
           echo -n "taskset 0-3 : "; taskset -c 0-3 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
           echo -n "taskset 0,1 : "; taskset -c 0,1 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
           echo -n "taskset 0   : "; taskset -c 0   ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo "--- 实际可用 CPU 数 ---"
+          echo -n "nproc(all)="; nproc
+          echo -n "nproc(0-3)="; taskset -c 0-3 nproc
+          echo -n "nproc(0,1)="; taskset -c 0,1 nproc
+          echo -n "nproc(0)=";   taskset -c 0 nproc
