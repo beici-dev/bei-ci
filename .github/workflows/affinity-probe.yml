@@ -1,5 +1,7 @@
 name: affinity-probe
 on:
+  push:
+    paths: ['affinity-trigger.txt']
   workflow_dispatch:
 
 jobs:
