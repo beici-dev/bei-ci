@@ -1,0 +1,56 @@
+name: affinity-probe
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: host info
+        run: |
+          uname -a
+          echo "nproc=$(nproc)"
+          lscpu | sed -n '1,10p'
+
+      - name: clone
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama
+          cd /tmp/llama && git log --oneline -1
+
+      - name: build BEFORE
+        run: |
+          cd /tmp/llama
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DGGML_CUDA=OFF
+          cmake --build build --target llama-bench -j 4
+
+      - name: measure BEFORE
+        run: |
+          cd /tmp/llama
+          echo "===== BEFORE (upstream) ====="
+          ALL=$(seq -s, 0 $(( $(nproc) - 1 )))
+          echo -n "all cpus    : "; taskset -c "$ALL" ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0-3 : "; taskset -c 0-3 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0,1 : "; taskset -c 0,1 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0   : "; taskset -c 0   ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+
+      - name: apply patch
+        run: |
+          cd /tmp/llama
+          git apply --3way "$GITHUB_WORKSPACE/affinity.patch" || patch -p1 --fuzz=3 < "$GITHUB_WORKSPACE/affinity.patch"
+          git diff --stat
+
+      - name: build AFTER
+        run: |
+          cd /tmp/llama
+          cmake --build build --target llama-bench -j 4
+
+      - name: measure AFTER
+        run: |
+          cd /tmp/llama
+          echo "===== AFTER (patched) ====="
+          ALL=$(seq -s, 0 $(( $(nproc) - 1 )))
+          echo -n "all cpus    : "; taskset -c "$ALL" ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0-3 : "; taskset -c 0-3 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0,1 : "; taskset -c 0,1 ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
+          echo -n "taskset 0   : "; taskset -c 0   ./build/bin/llama-bench --help 2>&1 | grep -- "-t, --threads" | head -1
